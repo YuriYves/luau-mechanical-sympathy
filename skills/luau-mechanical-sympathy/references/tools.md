@@ -1,0 +1,125 @@
+# Tools
+
+## lms
+
+`lms` compiles a Luau file with the Roblox compiler settings (O2, Roblox vector library), runs it in an instrumented Luau 0.743 VM, and prices every executed instruction with costs measured in Studio. It also counts the things bytecode does not show: allocations, mispredicted branches, `__index` lookups, numeric keys that fall into the hash part, calls into the Roblox API. It needs no Roblox, Luau or Python installation.
+```
+lms score FILE...      cost, hottest lines, flags; several files are ranked
+lms compare A B        cost of both and a verdict with a confidence
+lms bytecode FILE      bytecode per source line with execution counts
+lms remarks FILE       the source with the compiler's notes: inlined calls, unrolled loops, builtins
+lms trace FILE         per-instruction execution facts as JSON
+lms solutions ...      the skill's catalog of tested solutions (see below)
+```
+Useful options:
+- `--per N`: the file calls the code under test N times. The report then gives the cost per call and its share of a frame. This is the quickest way to answer "is this worth optimizing at all".
+- `--hz H`: frame rate for that share (default 60).
+- `--json`: machine-readable output.
+- `--plain`: plain Luau, without the Roblox globals.
+- `--nogc`: price allocation as a short benchmark sees it, without the collector's later work.
+- `--static --trip N`: do not run the file and assume every loop runs N times. Much less accurate. Use it only when the code cannot run even with the mock.
+
+### Writing a file lms can score
+
+`lms` runs the file, so the file has to do the work you want priced, with data shaped like the real data. A function definition alone costs almost nothing.
+```lua
+local function step(positions, velocities, dt)
+	for i, p in positions do
+		positions[i] = p + velocities[i] * dt
+	end
+end
+
+local positions, velocities = table.create(500), table.create(500)
+for i = 1, 500 do
+	positions[i] = vector.create(i, 0, 0)
+	velocities[i] = vector.create(0, 1, 0)
+end
+
+local frameTimes = table.create(60, 1 / 60) -- read from a table so dt stays a variable
+
+for frame = 1, 60 do
+	step(positions, velocities, frameTimes[frame])
+end
+```
+Then `lms score step.luau --per 60` reports the cost of one `step` call. To compare two versions, make two files that differ only in the code under test and run `lms compare a.luau b.luau`.
+
+`step` is a local function, so at level 2 the compiler inlines it into the loop, exactly as it would in the game. Passing `1 / 60` as a literal would also let the compiler fold `dt` into a constant, which the real code would not get.
+
+A file can `require("./Other")` another file by a path relative to itself, with or without `.luau`. The required module's lines show up in the report as `Other.luau:N`, so the hottest lines point into the module. This is how a solution's `bench.luau` prices its module.
+
+Setup code is priced too. Keep it small next to the workload, or run the workload enough times that setup does not matter, or use `--per` with a large N.
+
+`game`, `workspace`, `Instance`, services, `CFrame`, `Vector3`, `Color3`, `Enum`, `task`, `Random` and `SharedTable` are mocked. Instances work detached from the DataModel: properties, children, attributes, `FindFirstChild`, signals (which never fire). API calls are priced from Studio measurements, and the mock's own Lua code is not counted.
+
+### Limits
+
+- It models the interpreter. `--!native` code is not modeled.
+- Costs were measured on a Haswell Pentium in Studio. On other desktop CPUs the absolute numbers shift and the ranking of versions mostly holds. On phones, and under native code, rankings can change; confirm there when it matters.
+- It prices instructions; it does not model the CPU cache. Layout effects that only appear when data outgrows the cache (SoA against AoS at 65,536 entities) need `Bench`.
+- API members that were never measured get an average price. Physics, replication, rendering and property-changed events are not simulated.
+- `SharedTable` runs as a plain table, so its real cost (11x a plain table per read, 27x per write) is not in the model. `Random` methods are priced as generic engine calls.
+- Allocation and GC cost carry about ±30% error for short-lived garbage. The collector's real cost also grows with the amount of live data it traces, which a small test file does not have.
+
+## Solutions
+
+`solutions/` holds tested modules for problems that come up again and again: activity lists, spatial queries, springs, time slicing, packing state for the network, grass. Each one is a folder with the module, a `SOLUTION.md` (when to use it, when not to, how it works, what it costs, usage), a test, and usually a benchmark. `lms solutions` reads them, so an agent does not need to open every file to find out what exists.
+```
+lms solutions list [WORDS...]      every solution, or those whose id, title, summary or tags match all the words
+lms solutions list --tag TAG       only solutions with that tag
+lms solutions get ID               the explanation, then the module's path and source
+lms solutions get ID --code        only the module's source, ready to save as a file
+lms solutions get ID --doc         only the explanation
+lms solutions check                validate every solution and run its test and benchmark
+lms solutions index                rewrite solutions/INDEX.md from the front matter
+```
+`--json` works with `list` and `get`. `get` with an unknown id suggests the closest ones.
+
+`--sync` makes `list` and `get` read the latest version from the GitHub repository instead of this copy. The first run makes a small sparse clone next to `lms` (only the `solutions` folder); later runs fetch the newest commit. `list --sync` marks each solution `[new]` when only the repository has it and `[changed]` when its files differ from this copy, and names those only this copy has. `--repo URL` points at a fork. Use it when the local skill may be old; without network access, leave it out.
+
+Some solutions build on others: `grass-chunk` requires `influence-field`, `spring-bank` and `mesh-batch`. `get` names these at the end, and each module requires the others as siblings (`require("./SpringBank")`), so put them in one folder and change the requires to `script.Parent.X` in Studio.
+
+### Adding a solution
+
+A solution folder needs:
+- `SOLUTION.md`, starting with front matter between `---` lines: `id` (the folder's name), `title`, `summary` (one line), `tags` (`[a, b]`), `module` (the file name), `test`, and optionally `bench`, `requires` (other solution ids) and `see` (reference files it relies on). The body starts with `# ` and has the sections `When to use`, `When not to use`, `How it works`, `Cost` and `Usage`.
+- The module, in the house style of the other solutions.
+- `test.luau`, which fails with an error when the module is wrong. It runs under `lms` with the Roblox mock, so Instance code needs a stand-in for what the mock lacks.
+- `bench.luau` when the cost claim comes from `lms`. Costs measured in Studio go in `Cost` with the machine and the setup.
+Then run `lms solutions index` and `lms solutions check`. `check` fails on a missing key or section, an id that does not match the folder, a `see` or `requires` that names nothing, a relative link to a missing file, a test or benchmark that errors, and an `INDEX.md` that is out of date.
+
+## Bench
+
+`tools/Bench.luau` measures real code in Studio. Load it as a ModuleScript and `require` it. From the Command Bar or the Studio MCP `execute_luau` tool, you can instead load its source with `loadstring` once, store it in `_G`, and run the candidates from a separate chunk (see below for why).
+```lua
+local Bench = require(path.to.Bench)
+
+local data = table.create(64)
+for i = 1, 64 do data[i] = i * 0.37 end
+
+Bench.print(Bench.compare({
+	Numeric = function(Count)
+		for _ = 1, Count do
+			local s = 0
+			for i = 1, #data do s += data[i] end
+		end
+	end,
+	Generalized = function(Count)
+		for _ = 1, Count do
+			local s = 0
+			for _, v in data do s += v end
+		end
+	end,
+}))
+```
+Each candidate receives a count and must repeat its work that many times. Bench picks the count so one sample takes about 2 ms. It then runs the candidates in shuffled order for 31 rounds and judges each pair by the median ratio, with a bootstrap for the confidence.
+
+Options go in a second table: `Rounds`, `TargetSeconds`, `Resamples`, `Yield` (wait a frame between rounds, default true), `FrameHz`, `Seed`.
+
+Things to keep in mind:
+- Run it in a local place, not in a Team Create session with other people, and not in a place where the user is working on something heavy.
+- A candidate that allocates leaves work for the collector, and that work can land in another candidate's timing. The report notes when a candidate allocates. Confirm such results in a separate run.
+- Locals that are never reassigned are constants to the compiler. A "dynamic" value written as `local k = 2` will be folded. Read inputs from a table to keep them dynamic.
+- Never define or run candidates in a chunk that calls `loadstring`, `getfenv` or `setfenv`, and never put candidates inside code loaded by `loadstring`. Any of these marks the environment impure, and builtins lose their fast path: `math.abs` went from 4 ns to 47 ns per call. Bench itself may live in a `loadstring` chunk, since only the candidates are timed.
+- Code typed into the Command Bar or `execute_luau` may compile at a lower optimization level than a live script. Put `--!optimize 2` at the top when inlining or unrolling is part of what you test.
+- Instances outside the DataModel measure the Lua side of an engine call. Work the engine does later (physics, joint updates, replication, rendering) is not in the number; check it with the MicroProfiler in a running place.
+- Studio's speed drifts by about 10% between sessions. Compare ratios inside one run, not times across runs.
