@@ -1,7 +1,5 @@
 #===--- CMakeLists.txt - lms ----------------------------------------------===#
-#
 # Part of luau-mechanical-sympathy (lms).
-#
 #===-----------------------------------------------------------------------===#
 
 cmake_minimum_required(VERSION 3.16)
@@ -11,7 +9,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(LMS_LUAU_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/.luau" CACHE PATH
-    "Luau source checkout (tested with tag 0.743)")
+    "Luau source checkout (tested with tag 0.750)")
 
 #===-----------------------------------------------------------------------===#
 # Luau

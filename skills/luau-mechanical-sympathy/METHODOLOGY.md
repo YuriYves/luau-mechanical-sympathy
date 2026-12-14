@@ -6,7 +6,7 @@ How the content of this skill was produced: where each kind of claim in the refe
 
 Every statement in the references is one of these:
 - Measured. A number with its conditions: "1.36 ms against 0.55 ms with 4 players", "37x slower". It was timed in Roblox Studio, either with the opcode harness or with `Bench`.
-- Read from the source. How the compiler and VM behave: when a call is inlined, what `DUPCLOSURE` checks, how a table grows. It was read in the Luau 0.743 source (`Compiler/src/Compiler.cpp`, `VM/src/lvmexecute.cpp`, `ltable.cpp`, `lbuiltins.cpp`, `lgc.cpp`, `Common/include/Luau/Bytecode.h`), not taken from blog posts or forum answers.
+- Read from the source. How the compiler and VM behave: when a call is inlined, what `DUPCLOSURE` checks, how a table grows. It was read in the Luau 0.750 source (`Compiler/src/Compiler.cpp`, `VM/src/lvmexecute.cpp`, `ltable.cpp`, `lbuiltins.cpp`, `lgc.cpp`, `Common/include/Luau/Bytecode.h`), not taken from blog posts or forum answers.
 - From the Roblox API reference. Engine behaviour that cannot be measured from Lua: thread safety labels, size limits, the deferred `Transform` batch, payload limits of remotes. Quoted or paraphrased from the reference pages.
 Advice without one of these behind it was left out. Where something was not measured (phones, native code, Actor overhead, engine work in a running place), the references say so.
 
@@ -15,22 +15,23 @@ Advice without one of these behind it was left out. Where something was not meas
 - Roblox Studio on a Pentium G3250 (Haswell, 3.2 GHz, two cores), Windows, Edit mode.
 - The interpreter. No `--!native`.
 - Engine calls on Instances outside the DataModel. This captures the Lua side of each call. Work the engine does afterwards (physics, the spatial index, joint solving, replication, rendering, change events on parts in the Workspace) is not included.
-- Unit: 1 VM cycle = one `LOADNIL` = 1.226 ns on that machine.
+- Unit: 1 VM cycle = one `LOADNIL`. Timed alone with the opcode harness, `LOADNIL` takes 1.25 ns on that machine, and that is the unit of [costs.md](references/costs.md). The harness reads every instruction about 11% higher than real code made of the same instructions runs, so `lms`, which predicts whole programs, converts cycles to time at 1.117 ns. Both numbers are kept in `tools/lms/data/model.json` (`loadnil_isolated_ns` and `unit_ns`).
 So a number here is a good estimate of the Lua-side cost on a desktop CPU, and an order of magnitude elsewhere. Rankings between two versions travel better than absolute numbers, except under native code or on a very different CPU.
 
 ## The cost table
 
-[costs.md](references/costs.md) was measured one instruction at a time. Each snippet was repeated many times inside a loop, the cost of the empty loop was subtracted, and the minimum of 15 trials was kept. The bytecode of every snippet was checked with the compiler, and every input was reassigned before the loop so the compiler could not fold it into a constant. Repeating the whole table gave a median difference of 1.3%. The Roblox API rows were measured the same way on detached Instances.
+[costs.md](references/costs.md) was measured one instruction at a time. Each snippet was repeated many times inside a loop, the cost of the empty loop was subtracted, and the minimum of 15 trials was kept. The bytecode of every snippet was checked with the compiler, and every input was reassigned before the loop so the compiler could not fold it into a constant. Repeating the whole table gave a median difference of 1.3%. Measured again under Luau 0.750, the median instruction moved by 0.2%; the rows that did move (`CONCAT`, `GETIMPORT`, `ADDK`, generalized iteration over a hash part) were regenerated from the new runs. The Roblox API rows were measured the same way on detached Instances.
 
 The table is generated from the measurements by a script, never edited by hand, so a number in it always matches a measurement.
 
 ## The model behind lms
 
-`lms` does not add up the table. Instructions overlap on a real CPU, and the sum is wrong exactly where two versions of the same code differ: chains of dependent operations, a value written and immediately read back, allocation, unpredictable branches. So `lms` runs the file in an instrumented Luau 0.743 VM, which records how often each instruction ran, which branches were mispredicted, what was allocated and which engine calls were made, and feeds that to a small simulator of the interpreter: each opcode has an issue cost, a latency and a share of the division unit, inside a window of six instructions in flight, plus a stall when a value written in pieces is read whole right after.
+`lms` does not add up the table. Instructions overlap on a real CPU, and the sum is wrong exactly where two versions of the same code differ: chains of dependent operations, a value written and immediately read back, allocation, unpredictable branches. So `lms` runs the file in an instrumented Luau 0.750 VM, with the compiler and VM flags Roblox Studio turns on, which records how often each instruction ran, which branches were mispredicted, what was allocated and which engine calls were made, and feeds that to a small simulator of the interpreter: each opcode has an issue cost, a latency and a share of the division unit, inside a window of six instructions in flight, plus a stall when a value written in pieces is read whole right after.
 - The simulator's parameters were fitted on 458 random instruction sequences and 73 structured tests measured in Studio.
-- It was validated on code it was never fitted on: 40 realistic implementations in 15 groups of equivalent versions (the order inside a group was right for 94% of the pairs, median error 5%) and 22 Roblox cases using Instances, CFrames and attributes (91%, median error 8%).
+- It was validated on code it was never fitted on: 40 realistic implementations in 15 groups of equivalent versions (the order inside a group was right for 94% of the pairs, median error 6%) and 22 Roblox cases using Instances, CFrames and attributes (91%, median error 9%).
 - The verdict's uncertainty comes from the error of each cost category (VM work, stalls, calls, allocation, branches), with one multiplier calibrated on 63 measured pairs. Every pair it called `SIGNIFICANTLY_FASTER` was right.
 - Both validation suites are run again against the built tool after every change to the model or the tool, including the changes made for this release.
+- The fit and most validation timings date from Luau 0.743. Under 0.750, the first 11 validation cases (loops, powers, distances) were timed again: 2% slower on average, every group in the same order.
 The model's known blind spots are listed in [tools.md](references/tools.md): no CPU cache, no native code, Roblox calls priced from detached measurements.
 
 ## How the references were written and checked

@@ -1,6 +1,6 @@
 # The Luau compiler and VM
 
-This file describes what the Luau 0.743 compiler and VM actually do, from their source (`Compiler/src/Compiler.cpp`, `VM/src/lvmexecute.cpp`, `ltable.cpp`, `lbuiltins.cpp`, `lgc.cpp`). Knowing the mechanism tells you which rewrites the compiler already makes, which ones help, and why some "optimizations" do nothing.
+This file describes what the Luau 0.750 compiler and VM actually do, from their source (`Compiler/src/Compiler.cpp`, `VM/src/lvmexecute.cpp`, `ltable.cpp`, `lbuiltins.cpp`, `lgc.cpp`). Knowing the mechanism tells you which rewrites the compiler already makes, which ones help, and why some "optimizations" do nothing.
 
 Two commands show what the compiler did with a given file:
 - `lms remarks FILE`: the source with the compiler's notes, such as `inlining succeeded (cost 3, profit 2.00x)`, `inlining failed: too expensive`, `loop unroll failed: too many iterations (40)`, `builtin math.floor/1`.
@@ -9,7 +9,7 @@ Times are from Studio's interpreter. Per-instruction costs are in [costs.md](cos
 
 ## Values and instructions
 
-Every value is a 16-byte `TValue`: a payload (8 bytes for a double, a pointer or a boolean; 12 bytes for the three floats of a `vector`) and a type tag. Numbers are doubles. (Luau 0.743 also has an experimental integer type behind a flag; it is not covered here.)
+Every value is a 16-byte `TValue`: a payload (8 bytes for a double, a pointer or a boolean; 12 bytes for the three floats of a `vector`) and a type tag. Numbers are doubles.
 
 A function's locals and temporaries live in registers, which are slots of the function's stack frame. A function can use at most 255 registers. Instructions are 32 bits, sometimes followed by a 32-bit `AUX` word, and the interpreter dispatches them one at a time. In the interpreter each instruction costs roughly 1 to 3 ns of dispatch before it does any work, which is why instruction count matters so much more in Luau than in C. Native code (`--!native`) removes the dispatch; see the native section at the end.
 
@@ -25,6 +25,7 @@ At level 2 the compiler inlines a call when all of these hold:
 - The callee is known at compile time: a local function (`local function f` or `local f = function`) that is never reassigned, or a field of a local table that was built with a literal and never written afterwards (`local M = { f = function ... end }`, then `M.f(x)`). `function M.f` after `local M = {}` is a write, so it does not count.
 - It is not a method call (`obj:f()`) and the function is not declared with `:` or `...`.
 - The script does not use `getfenv` or `setfenv`.
+- The function is not marked `@noinline`, and its body does not call `require`.
 - It is not recursive, and fewer than 5 calls are already being inlined into each other.
 - The caller is not using more than 128 registers and the callee needs at most 32.
 - The callee is cheap enough. The compiler estimates the cost of the body (roughly one unit per instruction it would emit) and accepts it if the cost is at most 25. When some arguments are constants, the body can fold, and the limit grows by the expected gain, up to 75.
@@ -71,19 +72,19 @@ Your own globals (assigned without `local`) are looked up by name in the environ
 
 A direct call to a known library function compiles to `FASTCALL`, followed by the normal call as a fallback. The VM calls a C implementation directly, without a call frame, and skips the fallback when the arguments have the expected types. If they do not (for example `math.floor("3")`), the builtin declines and the normal call runs.
 
-Builtins in Luau 0.743 (`Common/include/Luau/Bytecode.h`):
+Builtins in Luau 0.750 (`Common/include/Luau/Bytecode.h`), as Roblox enables them:
 - Base: `assert`, `type`, `typeof`, `rawget`, `rawset`, `rawequal`, `rawlen`, `getmetatable`, `setmetatable`, `tonumber`, `tostring`, and `select` only in the form `select(n, ...)`.
 - `math`: everything except `random`, `randomseed`, `noise` and `map`.
 - `bit32`: all of it. `bit32.extract` with a constant position and width gets its own faster variant.
 - `string.byte`, `string.char`, `string.len`, `string.sub`.
-- `table.insert` with two arguments and the result unused, `table.unpack`.
+- `table.insert` with two arguments and the result unused, `table.unpack`, `table.create`, `table.clear`.
 - `vector`: everything except `angle`; `vector.create` and `Vector3.new` too.
 - `buffer`: the numeric reads and writes (`readi8` to `readf64`, `writeu8` to `writef64`). Not `readstring`, `writestring`, `readbits`, `writebits`, `copy`, `fill` or `len`.
 Anything else from a library (`os.clock`, `string.format`, `table.concat`, `math.noise`) is a normal call into C.
 
 When the builtin succeeds it skips the argument setup and the `CALL` that follow it. They cost 6 to 9 VM cycles: about three times an `ADD`, a third of a Lua function call.
 
-Method syntax on a string is not a builtin call. `s:byte(i)` costs 4.6x `string.byte(s, i)`, and `s:len()` made a loop 2.8x slower than `#s`.
+Method syntax on a string is not a builtin call. `s:byte(i)` costs 5.7x `string.byte(s, i)`, and `s:len()` made a loop 4.2x slower than `#s`.
 
 ## Tables
 
@@ -91,7 +92,7 @@ A table has a 48-byte header, an array part and a hash part. Array slots are 16 
 
 ### Where keys go
 
-Integer keys go to the array part when the array would be more than half full. Other keys go to the hash part. When a key does not fit, the table is rehashed: every key is counted and both parts are resized to fit. Appending the key one past the end of the array always triggers this, and the array grows to the next power of two. So appending is amortized, but each rehash walks the whole table.
+Integer keys go to the array part when the array would be more than half full. Other keys go to the hash part. When an integer key does not fit, the table is rehashed: every key is counted and both parts are resized to fit. A key of any other type that does not fit only resizes the hash part. Appending the key one past the end of the array always triggers this, and the array grows to the next power of two. So appending is amortized, but each rehash walks the whole table.
 
 `table.create(n)` creates the array part with exactly n slots at once, so filling it never rehashes. Writing slot n + 1 afterwards does.
 
@@ -157,12 +158,12 @@ A table of powers of two (`pow2[y]`) tied with `bit32` for variable shifts. The 
 
 Every string is interned: creating one hashes it and looks it up in a global table, and only allocates when it does not exist yet.
 - `a .. b .. c` compiles to one `CONCAT` instruction that measures all the pieces and copies them once. Numbers among the pieces are converted to strings first, which allocates.
-- `string.format("%s vs %s", a, b)` took 25x longer than `a .. " vs " .. b` when the result already existed, and formatting a number with `%.1f` took 63× longer. Use `..` in hot code and `string.format` where clarity matters more.
+- `string.format("%s vs %s", a, b)` took 2.8x longer than `a .. " vs " .. b` (134 ns against 47 ns) when the result already existed, and formatting a number with `%.1f` took 441 ns. With constant pieces the compiler folds `..` away entirely, which makes it look free in a careless benchmark. Use `..` in hot code and `string.format` where clarity matters more.
 - `s = s .. piece` in a loop copies the whole string each time. Collect the pieces in a table and call `table.concat` once.
 
 ## Calls
 
-A Lua call and return costs 13 to 19 ns. A vararg function adds about 8 ns. `pcall` of an empty function costs about 41 ns. `coroutine.wrap` and `coroutine.create` allocate a whole thread with its own stack; creating one per call is very slow.
+A Lua call and return costs 13 to 19 ns. A vararg function adds about 8 ns. Inside a function most calls compile to `CALLFB`, a `CALL` with a slot that native code uses to record its target; the interpreter runs it like `CALL`. `pcall(f)` compiles to its own instruction (`FASTPCALL`) that calls `f` without looking `pcall` up, and of an empty function it costs about 42 ns. `coroutine.wrap` and `coroutine.create` allocate a whole thread with its own stack; creating one per call is very slow.
 
 ## Garbage collector
 

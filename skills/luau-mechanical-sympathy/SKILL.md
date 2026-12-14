@@ -12,7 +12,7 @@ Most code does not need any of this. A function that runs once per click can be 
 ## Setup
 
 The tools live in `tools/` inside this skill.
-- `tools/lms`: a command line tool that runs a Luau file in an instrumented Luau 0.743 VM and predicts its cost in Roblox. Check for `tools/lms/build/lms` (`lms.exe` on Windows). If it is missing, run `bash tools/lms/build.sh`. That needs git, CMake, Ninja and a C++17 compiler. If any of these is missing, install it before building, and tell the user what you installed.
+- `tools/lms`: a command line tool that runs a Luau file in an instrumented Luau 0.750 VM and predicts its cost in Roblox. Check for `tools/lms/build/lms` (`lms.exe` on Windows). If it is missing, run `bash tools/lms/build.sh`. That needs git, CMake, Ninja and a C++17 compiler. If any of these is missing, install it before building, and tell the user what you installed.
 - `tools/Bench.luau`: a module for timing real code inside Studio. It needs Studio and a way to run code there (the Command Bar, a plugin, or the Studio MCP server).
 Usage is in [tools.md](references/tools.md).
 
@@ -60,7 +60,7 @@ These were all measured in Studio (interpreter, no `--!native`). Each one is a c
 | `bit32` is slow, use arithmetic | Constant shift: `x * 4` beat `bit32.lshift(x, 2)` by 1.32x | Variable shift: `bit32.lshift(x, y)` beat `x * 2 ^ y` by 2.6x |
 | Moving many parts means writing their CFrames | Parts that must move independently in physics: `BulkMoveTo` beat per-part `CFrame` writes | Parts that only follow a formula (a sea of parts, swaying props): write `Motor6D.Transform`; the write costs the same as a CFrame write (about 200 ns), but the engine applies all of them later in one parallel batch |
 | `buffer` is fast | Compact storage, serialization, native code | Interpreted element access: 1.4x slower than a plain table |
-| Generalized iteration is the fastest loop | Over an array that is full: 1.6x faster than `for i = 1, #t` | Over a table emptied with `table.clear` that once held 8,192 items: 37x slower than a fresh one, since it walks the old capacity |
+| Generalized iteration is the fastest loop | Over an array that is full: 1.4x to 1.7x faster than `for i = 1, #t` | Over a table emptied with `table.clear` that once held 8,192 items: 37x slower than a fresh one, since it walks the old capacity |
 | Time slicing with a time budget is safe | Work whose cost per item varies a lot | Cheap uniform items: checking `os.clock()` per item made the job 2.9x slower than a fixed count per frame |
 
 ## Reading the tools' verdicts

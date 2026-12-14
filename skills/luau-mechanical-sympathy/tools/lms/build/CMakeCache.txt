@@ -248,8 +248,8 @@ CMAKE_TAPI:FILEPATH=CMAKE_TAPI-NOTFOUND
 // Studio IDE projects all commands are done without /nologo.
 CMAKE_VERBOSE_MAKEFILE:BOOL=FALSE
 
-//Luau source checkout (tested with tag 0.743)
-LMS_LUAU_SOURCE:PATH=C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-mechanical-sympathy/research/lmstrace/_luau
+//Luau source checkout (tested with tag 0.750)
+LMS_LUAU_SOURCE:PATH=C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-mechanical-sympathy/skills/luau-mechanical-sympathy/tools/lms/.luau
 
 //Build CLI
 LUAU_BUILD_CLI:BOOL=OFF
@@ -315,7 +315,7 @@ Luau_BINARY_DIR:STATIC=C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-m
 Luau_IS_TOP_LEVEL:STATIC=OFF
 
 //Value Computed by CMake
-Luau_SOURCE_DIR:STATIC=C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-mechanical-sympathy/research/lmstrace/_luau
+Luau_SOURCE_DIR:STATIC=C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-mechanical-sympathy/skills/luau-mechanical-sympathy/tools/lms/.luau
 
 //Value Computed by CMake
 lms_BINARY_DIR:STATIC=C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-mechanical-sympathy/skills/luau-mechanical-sympathy/tools/lms/build

@@ -2,7 +2,7 @@
 
 ## lms
 
-`lms` compiles a Luau file with the Roblox compiler settings (O2, Roblox vector library), runs it in an instrumented Luau 0.743 VM, and prices every executed instruction with costs measured in Studio. It also counts the things bytecode does not show: allocations, mispredicted branches, `__index` lookups, numeric keys that fall into the hash part, calls into the Roblox API. It needs no Roblox, Luau or Python installation.
+`lms` compiles a Luau file with the Roblox compiler settings (O2, Roblox vector library), runs it in an instrumented Luau 0.750 VM with the flags Roblox Studio turns on, and prices every executed instruction with costs measured in Studio. It also counts the things bytecode does not show: allocations, mispredicted branches, `__index` lookups, numeric keys that fall into the hash part, calls into the Roblox API. It needs no Roblox, Luau or Python installation.
 ```
 lms score FILE...      cost, hottest lines, flags; several files are ranked
 lms compare A B        cost of both and a verdict with a confidence
