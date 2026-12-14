@@ -38,5 +38,9 @@ lms solutions index             regenerate solutions/INDEX.md
 ```
 `--sync` keeps a small sparse clone of this repository's `solutions` folder next to `lms`, so an installed copy of the skill can use solutions added after it was installed. To add a solution, follow the format in [`references/tools.md`](skills/luau-mechanical-sympathy/references/tools.md#adding-a-solution) and run `lms solutions check` before committing.
 
+## Contributions
+The processing time for all instructions was based on my own processor (a *Intel(R) Pentium(R) CPU G3250 @ 3.20GHz*). For more precise figures, the same methodology would need to be applied, in some consistent way, to other processors, in order to determine a median value (agreed upon by everyone). **Contributions are highly welcome**, as are new approaches to the methodology.
+Based on my initial idea and the overall concept, the Claude Opus 5.5 model with High capability was used to advance and speed up my research. The version in question that was worked on was Luau 0.743, but it would still be necessary to think of a better way to approach this skill, given that Luau evolves quickly, and some instructions may become outdated faster than others.
+
 ## License
 This is licensed under the MIT License.
