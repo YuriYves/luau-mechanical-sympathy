@@ -3,6 +3,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Embedded.h"
+#include "Flags.h"
 #include "Json.h"
 #include "Model.h"
 #include "Report.h"
@@ -202,6 +203,7 @@ namespace {
 
 int main(int Argc, char **Argv) {
   try {
+    lms::applyStudioFlags();
     if (Argc >= 2 && std::strcmp(Argv[1], "solutions") == 0)
       return runSolutions(Argc, Argv);
     Options O = parseArguments(Argc, Argv);

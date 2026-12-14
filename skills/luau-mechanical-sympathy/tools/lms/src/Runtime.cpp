@@ -17,6 +17,7 @@
 #include "ltable.h"
 #include "ltm.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdlib>
@@ -45,6 +46,12 @@ namespace lms {
       const Proto *currentProto = nullptr;
       int currentPc = -1;
       bool inMock = false;
+
+      // Since Luau 0.744 a table's array part grows into a new block and the old one is freed, where it used to be realloc'd. The cost model was fitted on realloc growth (new size minus old size), so a store that grew the array gets the old array's bytes back.
+      Site *growthSite = nullptr;
+      LuaTable *growthTable = nullptr;
+      int growthOldSize = 0;
+      double growthGross = 0;
 
       const Proto *branchProto = nullptr;
       int branchPc = -1;
@@ -215,8 +222,39 @@ namespace lms {
     // VM callbacks
     //===----------------------------------------------------------------------===//
 
+    void settleGrowth(Tracer &T) {
+      if (!T.growthSite)
+        return;
+      if (T.growthOldSize > 0 && T.growthTable->sizearray > T.growthOldSize)
+        T.growthSite->allocBytes -= std::min(double(T.growthOldSize) * sizeof(TValue), T.growthGross);
+      T.growthSite = nullptr;
+    }
+
+    // The table a store instruction may grow: the target of a table store, or the first argument of a builtin or C function (table.insert).
+    const TValue *storeTarget(int Op, StkId Base, int A, int B) {
+      switch (Op) {
+      case LOP_SETTABLE:
+      case LOP_SETTABLEN:
+      case LOP_SETTABLEKS:
+        return Base + B;
+      case LOP_SETLIST:
+        return Base + A;
+      case LOP_FASTCALL1:
+      case LOP_FASTCALL2:
+      case LOP_FASTCALL2K:
+      case LOP_FASTCALL3:
+        return Base + B;
+      case LOP_CALL:
+      case LOP_CALLFB:
+        return ttisfunction(Base + A) && clvalue(Base + A)->isC ? Base + A + 1 : nullptr;
+      default:
+        return nullptr;
+      }
+    }
+
     void onStep(lua_State *L, lua_Debug *) {
       Tracer &T = *tracerOf(L);
+      settleGrowth(T);
       CallInfo *Ci = L->ci;
       Proto *P = Ci->p;
       if (!P || !Ci->savedpc)
@@ -242,6 +280,12 @@ namespace lms {
 
       StkId Base = L->base;
       int A = LUAU_INSN_A(Insn);
+      if (const TValue *Target = storeTarget(Op, Base, A, LUAU_INSN_B(Insn)); Target && ttistable(Target)) {
+        T.growthSite = &S;
+        T.growthTable = hvalue(Target);
+        T.growthOldSize = hvalue(Target)->sizearray;
+        T.growthGross = 0;
+      }
       int B = LUAU_INSN_B(Insn);
       int C = LUAU_INSN_C(Insn);
       switch (Op) {
@@ -323,6 +367,8 @@ namespace lms {
       Site &S = It->second[size_t(T.currentPc)];
       S.allocBytes += double(NewSize - OldSize);
       S.allocBlocks += 1;
+      if (&S == T.growthSite)
+        T.growthGross += double(NewSize - OldSize);
     }
 
     void *allocate(void *, void *Ptr, size_t, size_t NewSize) {
@@ -358,8 +404,7 @@ namespace lms {
                                         Wanted / "init.luau"})
         if (fs::is_regular_file(Candidate, Ec))
           return fs::weakly_canonical(Candidate, Ec);
-      // The skill's solutions require each other as siblings ("./SpringBank"), as they would sit
-      // in one folder of a game; here each lives in its own folder, so look in the neighbours too.
+      // The skill's solutions require each other as siblings ("./SpringBank"), as they would sit in one folder of a game; here each lives in its own folder, so look in the neighbours too.
       fs::path Name = fs::path(Spec).filename();
       if (Spec.rfind("./", 0) == 0 && fs::is_directory(Base.parent_path(), Ec))
         for (const fs::directory_entry &E : fs::directory_iterator(Base.parent_path(), Ec))
@@ -462,6 +507,7 @@ namespace lms {
     Cb->onallocate = onAllocate;
     lua_singlestep(Thread, 1);
     int Status = lua_resume(Thread, nullptr, 0);
+    settleGrowth(T);
     Cb->debugstep = nullptr;
     Cb->onallocate = nullptr;
     Cb->userdata = nullptr;

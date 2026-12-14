@@ -25,9 +25,10 @@ namespace lms {
         "CAPTURE",     "SUBRK",       "DIVRK",      "FASTCALL1",   "FASTCALL2",      "FASTCALL2K",  "FORGPREP",
         "JUMPXEQKNIL", "JUMPXEQKB",   "JUMPXEQKN",  "JUMPXEQKS",   "IDIV",           "IDIVK",       "GETUDATAKS",
         "SETUDATAKS",  "NAMECALLUDATA", "NEWCLASSMEMBER", "CALLFB", "CMPPROTO",     "FASTPCALL",   "NEWCLASS",
-        "CONSTRUCT",   "FINCONSTRUCT"};
+        "CONSTRUCT",   "FINCONSTRUCT", "GETPRIVATEFIELD", "SETPRIVATEFIELD"};
 
     constexpr size_t kOpNameCount = sizeof(kOpNames) / sizeof(kOpNames[0]);
+    static_assert(kOpNameCount == LOP__COUNT, "opcode names out of step with the Luau version");
   } // namespace
 
   const char *opName(LuauOpcode Op) { return size_t(Op) < kOpNameCount ? kOpNames[Op] : "?"; }

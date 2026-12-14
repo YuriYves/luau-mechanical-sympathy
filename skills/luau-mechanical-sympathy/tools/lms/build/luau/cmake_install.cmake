@@ -1,4 +1,4 @@
-# Install script for directory: C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-mechanical-sympathy/research/lmstrace/_luau
+# Install script for directory: C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-mechanical-sympathy/skills/luau-mechanical-sympathy/tools/lms/.luau
 
 # Set the install prefix
 if(NOT DEFINED CMAKE_INSTALL_PREFIX)
