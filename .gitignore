@@ -1,0 +1,13 @@
+# Private research and notes, kept out of the public repository
+research/
+luau_bytecode_cost_context.md
+
+# lms build output, including the --sync cache (solutions-remote)
+skills/luau-mechanical-sympathy/tools/lms/build/
+
+# Luau source cloned by build.sh
+.luau/
+
+# Python
+__pycache__/
+*.pyc
