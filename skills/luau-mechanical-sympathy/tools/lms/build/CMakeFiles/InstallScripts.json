@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-mechanical-sympathy/skills/luau-mechanical-sympathy/tools/lms/build/cmake_install.cmake",
+		"C:/Users/Yuri Yves/Desktop/Claude_Desktop_Projects/luau-mechanical-sympathy/skills/luau-mechanical-sympathy/tools/lms/build/luau/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

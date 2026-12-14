@@ -1,0 +1,64 @@
+#===--- CMakeLists.txt - lms ----------------------------------------------===#
+#
+# Part of luau-mechanical-sympathy (lms).
+#
+#===-----------------------------------------------------------------------===#
+
+cmake_minimum_required(VERSION 3.16)
+project(lms LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(LMS_LUAU_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/.luau" CACHE PATH
+    "Luau source checkout (tested with tag 0.743)")
+
+#===-----------------------------------------------------------------------===#
+# Luau
+#===-----------------------------------------------------------------------===#
+
+set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory("${LMS_LUAU_SOURCE}" luau EXCLUDE_FROM_ALL)
+
+#===-----------------------------------------------------------------------===#
+# Embedded data
+#===-----------------------------------------------------------------------===#
+
+set(LMS_MODEL "${CMAKE_CURRENT_SOURCE_DIR}/data/model.json")
+set(LMS_MOCK "${CMAKE_CURRENT_SOURCE_DIR}/mock/roblox_mock.luau")
+set(LMS_EMBEDDED "${CMAKE_CURRENT_BINARY_DIR}/Embedded.cpp")
+
+add_custom_command(
+  OUTPUT "${LMS_EMBEDDED}"
+  COMMAND "${CMAKE_COMMAND}" -DMODEL=${LMS_MODEL} -DMOCK=${LMS_MOCK} -DOUTPUT=${LMS_EMBEDDED}
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
+  DEPENDS "${LMS_MODEL}" "${LMS_MOCK}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
+  VERBATIM)
+
+#===-----------------------------------------------------------------------===#
+# lms
+#===-----------------------------------------------------------------------===#
+
+add_executable(lms
+  src/Main.cpp
+  src/Bytecode.cpp
+  src/Json.cpp
+  src/Model.cpp
+  src/Report.cpp
+  src/Runtime.cpp
+  src/Score.cpp
+  src/Simulator.cpp
+  src/Solutions.cpp
+  src/Verdict.cpp
+  "${LMS_EMBEDDED}")
+
+target_include_directories(lms PRIVATE src "${LMS_LUAU_SOURCE}/VM/src")
+target_link_libraries(lms PRIVATE Luau.Compiler Luau.VM)
+
+if(MINGW)
+  target_link_options(lms PRIVATE -static)
+endif()
+if(MSVC)
+  set_property(TARGET lms PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
+endif()
