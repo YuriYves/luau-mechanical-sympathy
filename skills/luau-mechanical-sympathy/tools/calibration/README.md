@@ -6,7 +6,9 @@ They need Python 3 with NumPy, and a built `lms` (`../lms/build.sh`), which they
 
 ## A new Luau release
 
-Most releases need no recalibration. `lms` takes opcode and builtin names from the Luau it is built with, and `../lms/update_flags.sh` refreshes the Studio flags. After moving `LUAU_TAG` in `../lms/build.sh` and rebuilding, run `python validate.py`. If the orderings hold, mark the model provisional (`python model.py --status provisional`) and keep going. Recalibrate when they do not, when a new opcode shows up in real code, or when the release notes change how the VM runs something.
+The workflow in `.github/workflows/luau-update.yml` does the first pass every day. It reads Studio's version from Roblox's public endpoint and, once luau-lang/luau has tagged that release, moves `LUAU_TAG`, refreshes the flags, rebuilds `lms`, marks the model provisional and runs `release.py report`: opcodes and builtins added or removed, opcodes without a cost, the solution tests and both validation suites against `data/baseline.json`. The result is a draft pull request, labelled `needs-calibration` when something points to a cost change. A flag that changes value opens one too. For it to open pull requests, the repository must allow it (Settings, Actions, General, "Allow GitHub Actions to create and approve pull requests").
+
+Most releases need no recalibration: `lms` takes opcode and builtin names from the Luau it is built with, and `../lms/update_flags.sh` refreshes the Studio flags. By hand, move `LUAU_TAG` in `../lms/build.sh`, rebuild, and run `python validate.py`. If the orderings hold, mark the model provisional (`python model.py --status provisional`) and keep going. Recalibrate when they do not, when a new opcode shows up in real code, or when the release notes change how the VM runs something.
 
 ## Recalibrating
 

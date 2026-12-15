@@ -59,7 +59,7 @@ def report(label, suite, meas, pred):
     print(f"\n[{label}] within-group order: {agree}/{total} = {100 * agree / max(total, 1):.1f}%")
     print(f"[{label}] abs error: median {errs[len(errs) // 2]:.1f}%  p90 {errs[int(len(errs) * .9)]:.1f}%  "
           f"max {errs[-1]:.1f}%\n")
-    return groups
+    return {"order": [agree, total], "median_error": round(errs[len(errs) // 2], 1)}
 
 
 def pair_sigma(ba, bb, model):
@@ -99,7 +99,8 @@ def calibrate(pairs):
 
 
 def main(argv):
-    pairs = []
+    """Prints the reports and returns {suite: {"order": [right, counted], "median_error": %}}."""
+    pairs, summary = [], {}
     for label, suite, meas, normalize in (
             ("real", cases.REAL_CASES, measured(common.data("studio_realcases.txt"), SERIES_REAL), False),
             ("roblox", cases.ROBLOX_CASES, measured(common.data("studio_robloxcases.txt"), SERIES_ROBLOX), True)):
@@ -109,7 +110,7 @@ def main(argv):
             f = sorted(m / p for m, p in zip(meas, ns))[len(ns) // 2]
             print(f"session factor (median measured/lms): {f:.3f}")
             ns = [p * f for p in ns]
-        report(label, suite, meas, ns)
+        summary[label] = report(label, suite, meas, ns)
         groups = {}
         for (g, *_), m, (p, br) in zip(suite, meas, preds):
             groups.setdefault(g, []).append((m, p, br))
@@ -117,6 +118,7 @@ def main(argv):
             pairs += itertools.combinations(items, 2)
     if "--calibrate" in argv:
         calibrate(pairs)
+    return summary
 
 
 if __name__ == "__main__":

@@ -1,0 +1,88 @@
+# Follows the Luau version Roblox Studio runs. Every day it reads Studio's version and Luau flags from Roblox's
+# public endpoints. When Studio moved to a Luau release that luau-lang/luau has tagged, or a flag changed value,
+# it rebuilds lms, checks it against the measured suites and opens a draft pull request with a report. The cost
+# model itself needs Roblox Studio to recalibrate (tools/calibration/README.md); until then it is marked
+# provisional and lms warns about it.
+name: Luau update
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: luau-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skills/luau-mechanical-sympathy/tools/calibration
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build
+          pip install -q numpy
+
+      - name: Pick the Luau tag Studio runs
+        id: plan
+        run: python release.py plan
+
+      - name: Move to that tag
+        if: steps.plan.outputs.bump == 'true'
+        run: python release.py bump "${{ steps.plan.outputs.target }}"
+
+      - name: Build lms and refresh the Studio flags
+        run: bash ../lms/update_flags.sh
+
+      - name: Keep flags.json unless a value changed
+        id: flags
+        run: python release.py flags ${{ steps.plan.outputs.bump == 'true' && '--keep' || '' }}
+
+      - name: Mark the model provisional
+        if: steps.plan.outputs.bump == 'true'
+        run: |
+          python model.py --status provisional
+          bash ../lms/build.sh
+
+      - name: Report
+        id: report
+        if: steps.plan.outputs.bump == 'true' || steps.flags.outputs.flags_changed == 'true'
+        run: |
+          python release.py report "${{ steps.plan.outputs.current }}"
+          if [ "${{ steps.plan.outputs.bump }}" = true ]; then
+            echo "title=Luau ${{ steps.plan.outputs.target }}: follow Roblox Studio ${{ steps.plan.outputs.studio_version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "title=Roblox Studio ${{ steps.plan.outputs.studio_version }} changed Luau flags" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open a draft pull request
+        if: steps.report.outcome == 'success'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: auto/luau-update
+          delete-branch: true
+          draft: true
+          title: ${{ steps.report.outputs.title }}
+          body-path: skills/luau-mechanical-sympathy/tools/calibration/report.md
+          commit-message: ${{ steps.report.outputs.title }}
+          labels: |
+            luau-update
+            ${{ steps.report.outputs.needs_calibration == 'true' && 'needs-calibration' || '' }}
+          add-paths: |
+            skills/luau-mechanical-sympathy/tools/lms/build.sh
+            skills/luau-mechanical-sympathy/tools/lms/data/flags.json
+            skills/luau-mechanical-sympathy/tools/lms/data/model.json
