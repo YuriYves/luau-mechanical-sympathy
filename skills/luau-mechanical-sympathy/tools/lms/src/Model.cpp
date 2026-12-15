@@ -11,7 +11,7 @@
 namespace lms {
 	namespace {
 		constexpr const char *kCategoryNames[kCategoryCount] = {"vm_issue", "vm_stall", "alloc", "calls",
-			"roblox_api", "branch", "data", "index"};
+			"roblox_api", "branch", "data", "index", "strings"};
 
 		const json::Value &require(const json::Value &Object, std::string_view Key) {
 			const json::Value *V = Object.find(Key);

@@ -61,8 +61,8 @@ namespace lms {
 		// Groups of categories
 		//===----------------------------------------------------------------------===//
 
-		enum Group { Vm, Index, Calls, Alloc, kGroupCount };
-		constexpr const char *kGroupNames[kGroupCount] = {"vm", "index", "calls", "alloc"};
+		enum Group { Vm, Index, Calls, Alloc, Strings, kGroupCount };
+		constexpr const char *kGroupNames[kGroupCount] = {"vm", "index", "calls", "alloc", "strings"};
 		using PerGroup = std::array<double, kGroupCount>;
 
 		/// The group a category's charges belong to; -1 for the Roblox API, which follows the common factor.
@@ -74,6 +74,8 @@ namespace lms {
 				return Calls;
 			case Category::Alloc:
 				return Alloc;
+			case Category::Strings:
+				return Strings;
 			case Category::RobloxApi:
 				return -1;
 			default:
@@ -165,7 +167,7 @@ namespace lms {
 					Grouped += Ns;
 				}
 			for (double &S : P.shares)
-				S = Grouped > 0 ? S / Grouped : 0.25;
+				S = Grouped > 0 ? S / Grouped : 1.0 / kGroupCount;
 			return P;
 		}
 
@@ -425,11 +427,11 @@ namespace lms {
 		int runList(const Arguments &A, const Kit &K) {
 			Model M = Model::load(embeddedModel(), AllocMode::Gc);
 			std::vector<Prediction> P = predictAll(M, K);
-			std::printf("%-34s %10s %10s %10s   %s\n", "anchor", "lms", "Studio", "native", "vm/index/calls/alloc");
+			std::printf("%-34s %10s %10s %10s   %s\n", "anchor", "lms", "Studio", "native", "vm/index/calls/alloc/strings");
 			for (size_t I = 0; I < K.anchors.size(); ++I)
-				std::printf("%-34s %10.1f %10.1f %10.1f   %.2f/%.2f/%.2f/%.2f\n", K.anchors[I].name.c_str(), P[I].ns,
+				std::printf("%-34s %10.1f %10.1f %10.1f   %.2f/%.2f/%.2f/%.2f/%.2f\n", K.anchors[I].name.c_str(), P[I].ns,
 					K.anchors[I].studioNs, K.anchors[I].nativeNs, P[I].shares[Vm], P[I].shares[Index],
-					P[I].shares[Calls], P[I].shares[Alloc]);
+					P[I].shares[Calls], P[I].shares[Alloc], P[I].shares[Strings]);
 			std::printf("\nns per outer iteration; native: lms on %s\n",
 				K.nativeMachine.empty() ? "(not measured yet)" : K.nativeMachine.c_str());
 			(void)A;

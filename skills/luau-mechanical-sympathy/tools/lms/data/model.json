@@ -3135,7 +3135,8 @@
    "roblox_api": 0.12,
    "branch": 0.3,
    "data": 0.3,
-   "index": 0.12
+   "index": 0.12,
+   "strings": 0.1
   },
   "noncancel": {
    "vm_issue": 0.3,
@@ -3145,7 +3146,8 @@
    "roblox_api": 0.3,
    "branch": 0.7,
    "data": 0.5,
-   "index": 0.3
+   "index": 0.3,
+   "strings": 0.3
   }
  }
 }

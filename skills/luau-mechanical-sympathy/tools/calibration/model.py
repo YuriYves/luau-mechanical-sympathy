@@ -187,9 +187,9 @@ SIGNALS = ["Activated", "AncestryChanged", "ChildAdded", "ChildRemoved", "Charac
 	"PostSimulation", "PreSimulation", "RenderStepped", "Stepped", "TouchEnded", "Touched"]
 # Relative uncertainty of each cost category before the verdict's multiplier: VM throughput is the best-measured part; allocation, branch prediction and the Roblox API are noisier. NONCANCEL: the share of a cost two versions have in common that does not cancel between them.
 REL_SIGMA = {"vm_issue": 0.04, "vm_stall": 0.10, "alloc": 0.30, "calls": 0.12, "roblox_api": 0.12, "branch": 0.30,
-	"data": 0.30, "index": 0.12}
+	"data": 0.30, "index": 0.12, "strings": 0.10}
 NONCANCEL = {"vm_issue": 0.3, "vm_stall": 0.3, "alloc": 1.0, "calls": 0.3, "roblox_api": 0.3, "branch": 0.7,
-	"data": 0.5, "index": 0.3}
+	"data": 0.5, "index": 0.3, "strings": 0.3}
 
 
 def op_table():

@@ -13,7 +13,7 @@
 #include <unordered_set>
 
 namespace lms {
-	enum class Category { VmIssue, VmStall, Alloc, Calls, RobloxApi, Branch, Data, Index, Count };
+	enum class Category { VmIssue, VmStall, Alloc, Calls, RobloxApi, Branch, Data, Index, Strings, Count };
 
 	constexpr size_t kCategoryCount = size_t(Category::Count);
 

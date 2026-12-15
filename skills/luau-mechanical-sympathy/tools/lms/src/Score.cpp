@@ -148,14 +148,25 @@ namespace lms {
 						Issue += S.cost->issue;
 					}
 					double Cost = Count > 1 ? simulateSteady(Steps, M) : simulateOnce(Steps, M);
-					double IssuePart = std::min(Issue, Cost) * M.scale[size_t(Category::VmIssue)];
-					double StallPart = std::max(Cost - Issue, 0.0) * M.scale[size_t(Category::VmStall)];
 					double Weight = Issue != 0.0 ? Issue : 1.0;
+					// CONCAT's share of the block (by issue cost) is string building: memory-bound, it does not speed up with the core like the rest, so it is its own category.
+					double StringShare = 0.0;
 					for (const Step &S : Steps)
-						Out.lines[S.instr->line] += Count * (IssuePart + StallPart) * S.cost->issue / Weight;
+						if (S.base == "CONCAT")
+							StringShare += S.cost->issue / Weight;
+					StringShare = std::min(StringShare, 1.0);
+					double IssuePart = std::min(Issue, Cost) * (1 - StringShare) * M.scale[size_t(Category::VmIssue)];
+					double StallPart = std::max(Cost - Issue, 0.0) * (1 - StringShare) * M.scale[size_t(Category::VmStall)];
+					double StringPart = Cost * StringShare * M.scale[size_t(Category::Strings)];
+					double VmFactor = StringShare < 1.0 ? (IssuePart + StallPart) / (Cost * (1 - StringShare)) : 1.0;
+					for (const Step &S : Steps) {
+						double Factor = S.base == "CONCAT" ? M.scale[size_t(Category::Strings)] : VmFactor;
+						Out.lines[S.instr->line] += Count * Cost * Factor * S.cost->issue / Weight;
+					}
 					Out.categories[size_t(Category::VmIssue)] += Count * IssuePart;
 					Out.categories[size_t(Category::VmStall)] += Count * StallPart;
-					Out.ns += Count * (IssuePart + StallPart);
+					Out.categories[size_t(Category::Strings)] += Count * StringPart;
+					Out.ns += Count * (IssuePart + StallPart + StringPart);
 				}
 			}
 

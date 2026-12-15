@@ -35,6 +35,12 @@ ANCHORS = [
 	("closure", "new closure per iter"),
 	("tuple", "return {a,b}"),
 	]
+# String building with .., memory-bound: on four GitHub runners it ran 35 to 73% slower than their common factor, so it gets its own group, and the group needs more than one anchor to be fitted. Not in REAL_CASES, so without Studio times: lms build only compares native times.
+EXTRA_ANCHORS = [
+	("strings", "key .. i", "", "local s = 0\nfor i = 1, 32 do local k = 'item' .. i; s += #k end\nacc += s"),
+	("strings", "a .. b .. c", "local names = table.create(32)\nfor i = 1, 32 do names[i] = 'name' .. i end\n", "local s = 0\nfor i = 1, 32 do local t = names[i] .. '-' .. names[33 - i] .. '-' .. names[i]; s += #t end\nacc += s"),
+	("strings", "grow by 16", "", "local s = ''\nfor i = 1, 16 do s = s .. 'abcdefghijklmnop' end\nacc += #s"),
+]
 K1, K2, TRIALS = 100, 500, 9
 MACHINE = "Intel Pentium G3250 3.2 GHz, Windows 10, MSYS2 gcc"
 ANCHORS_JSON = os.path.join(common.LMS_DIR, "data", "anchors.json")
@@ -51,6 +57,9 @@ def entries(chosen=None):
 		if chosen is None or (group, variant) in chosen:
 			out.append({"name": f"{group}/{variant}", "source": cases.chunk(setup, body), "studio_ns": ns,
 				"native_ns": 0})
+	if chosen is not None:
+		for group, variant, setup, body in EXTRA_ANCHORS:
+			out.append({"name": f"{group}/{variant}", "source": cases.chunk(setup, body), "studio_ns": 0, "native_ns": 0})
 	return out
 
 
@@ -98,7 +107,7 @@ def main(argv):
 		correlate(argv[1])
 	elif argv[:1] == ["write"]:
 		anchors = entries(set(ANCHORS))
-		assert len(anchors) == len(ANCHORS), "an anchor is missing from REAL_CASES"
+		assert len(anchors) == len(ANCHORS) + len(EXTRA_ANCHORS), "an anchor is missing from REAL_CASES"
 		machine = ""
 		if len(argv) > 1:
 			times = native(argv[1])
