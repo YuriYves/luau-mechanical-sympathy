@@ -18,6 +18,7 @@
 #include "ltm.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cfloat>
 #include <cmath>
 #include <cstdlib>
@@ -523,6 +524,28 @@ namespace lms {
     int Status = lua_resume(Thread, nullptr, 0);
     if (Status != LUA_OK && Status != LUA_YIELD)
       throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
+  }
+
+  double Runtime::benchmark(int Arg, int Trials) {
+    if (BenchRef < 0) {
+      execute();
+      if (!lua_isfunction(Thread, -1))
+        throw std::runtime_error("the chunk must return the function to time");
+      BenchRef = lua_ref(Thread, -1);
+      lua_settop(Thread, 0);
+    }
+    double Best = 1e300;
+    for (int T = 0; T < Trials; ++T) {
+      lua_getref(Thread, BenchRef);
+      lua_pushinteger(Thread, Arg);
+      auto Start = std::chrono::steady_clock::now();
+      int Status = lua_pcall(Thread, 1, 0, 0);
+      double Seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - Start).count();
+      if (Status != LUA_OK)
+        throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
+      Best = std::min(Best, Seconds);
+    }
+    return Best;
   }
 
   int Runtime::requireModule(lua_State *Caller, const std::string &Spec) {

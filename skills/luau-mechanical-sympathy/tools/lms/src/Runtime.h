@@ -99,6 +99,10 @@ namespace lms {
     /// Runs the main chunk without tracing. Throws std::runtime_error on errors.
     void execute();
 
+    /// Times the function the main chunk returns, untraced: the fastest of \p Trials calls with argument \p Arg, in
+    /// seconds. The first call runs the main chunk.
+    double benchmark(int Arg, int Trials);
+
     /// Loads the module at \p Path (once) and pushes its result. Used by require.
     int requireModule(lua_State *Caller, const std::string &Path);
 
@@ -106,6 +110,7 @@ namespace lms {
     RuntimeOptions Options;
     lua_State *L = nullptr;
     lua_State *Thread = nullptr;
+    int BenchRef = -1;
     std::vector<Function> Functions;
     std::vector<LoadedModule> Modules;
   };

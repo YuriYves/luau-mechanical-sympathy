@@ -12,6 +12,7 @@
 #include "Score.h"
 #include "Solutions.h"
 #include "Update.h"
+#include "Anchors.h"
 #include "Verdict.h"
 
 #include <cstdio>
@@ -39,6 +40,8 @@ namespace {
     remarks FILE     source with the compiler's remarks: what was inlined, unrolled, made a builtin
     solutions        the skill's catalog of solutions: list, get ID, check (lms solutions help)
     flags            the Luau flags, set as Roblox Studio sets them (lms flags help)
+    build            time a few benchmarks here and make lms predict Roblox on this computer (lms anchors help)
+    anchors          the benchmarks that rescale the model, in Studio or here (lms anchors help)
     update           bring this copy of the skill up to the latest on GitHub and rebuild (lms update help)
     --version        lms, the Luau it runs and the Luau the model was calibrated on
 
@@ -53,6 +56,7 @@ namespace {
     --json           machine-readable output
     --plain          plain Luau: no Roblox vector library, no Roblox API mock
     --model FILE     use another model.json
+    --reference      ignore the local profile from lms build: predict the calibration machine
 
   The file must run its workload (call the code with representative data). Roblox
   globals (game, workspace, Instance, CFrame, Vector3, task...) are mocked; the
@@ -67,6 +71,7 @@ namespace {
     ReportOptions report;
     AllocMode alloc = AllocMode::Gc;
     bool json = false;
+    bool reference = false;
     std::string modelPath;
   };
 
@@ -116,6 +121,8 @@ namespace {
         O.report.top = int(numberArgument(I, Argc, Argv));
       else if (A == "--json")
         O.json = true;
+      else if (A == "--reference")
+        O.reference = true;
       else if (A == "--plain")
         O.runtime.roblox = false;
       else if (A == "--model" && I + 1 < Argc)
@@ -215,6 +222,10 @@ int main(int Argc, char **Argv) {
       return runFlags(Argc, Argv);
     if (Argc >= 2 && std::strcmp(Argv[1], "solutions") == 0)
       return runSolutions(Argc, Argv);
+    if (Argc >= 2 && std::strcmp(Argv[1], "anchors") == 0)
+      return runAnchors(Argc, Argv);
+    if (Argc >= 2 && std::strcmp(Argv[1], "build") == 0)
+      return runBuild(Argc, Argv);
     if (Argc >= 2 && (std::strcmp(Argv[1], "update") == 0 || std::strcmp(Argv[1], "--update") == 0))
       return runUpdate(Argc, Argv);
     Options O = parseArguments(Argc, Argv);
@@ -233,6 +244,8 @@ int main(int Argc, char **Argv) {
       throw std::runtime_error("unknown command " + O.command);
     std::string ModelText = O.modelPath.empty() ? std::string(embeddedModel()) : readFile(O.modelPath);
     Model M = Model::load(ModelText, O.alloc);
+    if (O.modelPath.empty() && !O.reference)
+      applyLocalProfile(M);
     if (IsVersion) {
       if (O.json)
         std::printf("%s\n", json::dump(provenanceToJson(M), 1).c_str());

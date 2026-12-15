@@ -83,6 +83,7 @@ namespace lms {
       M.meta.calibrated = stringOr(*Meta, "calibrated");
       M.meta.machine = stringOr(*Meta, "machine");
       M.meta.status = stringOr(*Meta, "status");
+      M.meta.anchored = stringOr(*Meta, "anchored");
     }
     if (M.meta.schemaVersion > kModelSchemaVersion)
       throw std::runtime_error("model.json has schema " + std::to_string(M.meta.schemaVersion) +
@@ -122,6 +123,10 @@ namespace lms {
     M.api.arithVector = require(Api, "arith_v").number;
     for (const json::Value &S : require(Doc, "signals").array)
       M.api.signals.insert(S.string);
+
+    if (const json::Value *Scale = Doc.find("category_scale"))
+      for (size_t I = 0; I < kCategoryCount; ++I)
+        M.scale[I] = Scale->numberOr(kCategoryNames[I], 1.0);
 
     const json::Value &Verdict = require(Doc, "verdict");
     M.verdict.k = require(Verdict, "k").number;

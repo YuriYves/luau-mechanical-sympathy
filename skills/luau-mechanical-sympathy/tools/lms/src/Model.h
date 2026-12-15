@@ -65,10 +65,24 @@ namespace lms {
     std::string calibrated;
     std::string machine;
     std::string status;
+    /// For an "anchored" model: when and from what the costs were rescaled.
+    std::string anchored;
   };
+
+  /// One factor per category, all 1.
+  inline PerCategory<double> unitScale() {
+    PerCategory<double> Out;
+    Out.fill(1.0);
+    return Out;
+  }
 
   struct Model {
     ModelMeta meta;
+    /// Multiplies every charge of a category: rescaling from Studio anchors ("category_scale" in model.json), times the
+    /// local profile from `lms build`.
+    PerCategory<double> scale = unitScale();
+    /// One line on the local profile in use, empty without one.
+    std::string localProfile;
     double unitNs = 1.0;
     int window = 6;
     double storeForwardNs = 0.0;

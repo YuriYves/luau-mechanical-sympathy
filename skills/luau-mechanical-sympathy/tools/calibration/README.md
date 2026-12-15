@@ -10,6 +10,12 @@ The workflow in `.github/workflows/luau-update.yml` does the first pass every da
 
 Most releases need no recalibration: `lms` takes opcode and builtin names from the Luau it is built with, and `../lms/update_flags.sh` refreshes the Studio flags. By hand, move `LUAU_TAG` in `../lms/build.sh`, rebuild, and run `python validate.py`. If the orderings hold, mark the model provisional (`python model.py --status provisional`) and keep going. Recalibrate when they do not, when a new opcode shows up in real code, or when the release notes change how the VM runs something.
 
+## Rescaling from the anchors
+
+A release that adds no opcode and no flag that changes code generation can keep its costs and only be rescaled. `lms anchors studio > anchors.luau` writes a script that times the 14 anchors (`python anchors.py` chooses them from the validation cases). Paste it in the command bar of a blank place in Edit mode, a few times, and save the `A:` lines it prints. `lms anchors fit FILE` fits one factor per kind of work against the model, with the error of each anchor predicted from the others; `--json` saves it, `python model.py --anchors FIT` writes the factors and marks the model `anchored`, and `python validate.py` checks the result. It takes minutes in Studio, against an afternoon for a recalibration.
+
+`anchors.py write TIMES` also stores the anchors' native times on the calibration machine, which `lms build` compares other computers with. Run it again, with the output of `lms anchors time --json` on the calibration machine, whenever the anchors or the Luau version change.
+
 ## Recalibrating
 
 Measure in a blank place, never in one other people are editing. Everything below runs from the command bar and only computes.

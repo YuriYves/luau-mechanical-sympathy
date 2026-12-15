@@ -3,7 +3,7 @@
 #===-----------------------------------------------------------------------===#
 
 cmake_minimum_required(VERSION 3.16)
-project(lms VERSION 1.2.0 LANGUAGES CXX)
+project(lms VERSION 1.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,6 +40,7 @@ message(STATUS "lms ${PROJECT_VERSION} with Luau ${LMS_LUAU_TAG_BUILT}")
 
 set(LMS_MODEL "${CMAKE_CURRENT_SOURCE_DIR}/data/model.json")
 set(LMS_FLAGS "${CMAKE_CURRENT_SOURCE_DIR}/data/flags.json")
+set(LMS_ANCHORS "${CMAKE_CURRENT_SOURCE_DIR}/data/anchors.json")
 set(LMS_MOCK "${CMAKE_CURRENT_SOURCE_DIR}/mock/roblox_mock.luau")
 set(LMS_EMBEDDED "${CMAKE_CURRENT_BINARY_DIR}/Embedded.cpp")
 set(LMS_BYTECODE_H "${LMS_LUAU_SOURCE}/Common/include/Luau/Bytecode.h")
@@ -47,9 +48,9 @@ set(LMS_BUILTINS "${CMAKE_CURRENT_BINARY_DIR}/BuiltinNames.cpp")
 
 add_custom_command(
   OUTPUT "${LMS_EMBEDDED}"
-  COMMAND "${CMAKE_COMMAND}" -DMODEL=${LMS_MODEL} -DFLAGS=${LMS_FLAGS} -DMOCK=${LMS_MOCK} -DOUTPUT=${LMS_EMBEDDED}
+  COMMAND "${CMAKE_COMMAND}" -DMODEL=${LMS_MODEL} -DFLAGS=${LMS_FLAGS} -DANCHORS=${LMS_ANCHORS} -DMOCK=${LMS_MOCK} -DOUTPUT=${LMS_EMBEDDED}
           -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
-  DEPENDS "${LMS_MODEL}" "${LMS_FLAGS}" "${LMS_MOCK}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
+  DEPENDS "${LMS_MODEL}" "${LMS_FLAGS}" "${LMS_ANCHORS}" "${LMS_MOCK}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
   VERBATIM)
 
 # Builtin function names, read from the Luau checkout so they follow its version.
@@ -66,6 +67,7 @@ add_custom_command(
 
 add_executable(lms
   src/Main.cpp
+  src/Anchors.cpp
   src/Bytecode.cpp
   src/Flags.cpp
   src/Json.cpp

@@ -123,6 +123,7 @@ namespace lms {
       void charge(const Instr &I, double Ns, Category C, const char *Kind = nullptr, std::string Detail = {}) {
         if (Ns == 0.0)
           return;
+        Ns *= M.scale[size_t(C)];
         add(I.line, Ns, C);
         if (Kind)
           Out.flags.push_back(Flag{Kind, I.line, opName(modelOp(I.op)), std::move(Detail), Ns});
@@ -147,12 +148,14 @@ namespace lms {
             Issue += S.cost->issue;
           }
           double Cost = Count > 1 ? simulateSteady(Steps, M) : simulateOnce(Steps, M);
+          double IssuePart = std::min(Issue, Cost) * M.scale[size_t(Category::VmIssue)];
+          double StallPart = std::max(Cost - Issue, 0.0) * M.scale[size_t(Category::VmStall)];
           double Weight = Issue != 0.0 ? Issue : 1.0;
           for (const Step &S : Steps)
-            Out.lines[S.instr->line] += Count * Cost * S.cost->issue / Weight;
-          Out.categories[size_t(Category::VmIssue)] += Count * std::min(Issue, Cost);
-          Out.categories[size_t(Category::VmStall)] += Count * std::max(Cost - Issue, 0.0);
-          Out.ns += Count * Cost;
+            Out.lines[S.instr->line] += Count * (IssuePart + StallPart) * S.cost->issue / Weight;
+          Out.categories[size_t(Category::VmIssue)] += Count * IssuePart;
+          Out.categories[size_t(Category::VmStall)] += Count * StallPart;
+          Out.ns += Count * (IssuePart + StallPart);
         }
       }
 

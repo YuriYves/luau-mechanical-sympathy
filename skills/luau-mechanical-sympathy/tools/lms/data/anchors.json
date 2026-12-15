@@ -1,0 +1,98 @@
+{
+ "meta": {
+  "luau_tag": "0.750",
+  "studio_version": "0.750.0.7502041",
+  "native_machine": "Intel Pentium G3250 3.2 GHz, Windows 10, MSYS2 gcc",
+  "written": "2026-12-14"
+ },
+ "k1": 100,
+ "k2": 500,
+ "trials": 9,
+ "native_trials": 30,
+ "anchors": [
+  {
+   "name": "sum/numeric for t[i]",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = 0\n    for i = 1, #data do s += data[i] end\n    acc += s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 863.6,
+   "native_ns": 816.75
+  },
+  {
+   "name": "sum/generalized iter",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = 0\n    for _, v in data do s += v end\n    acc += s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 520.1,
+   "native_ns": 514.5
+  },
+  {
+   "name": "square/x*x",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = 0\n    for i = 1, 64 do local x = data[i]; s += x * x end\n    acc += s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 987.3,
+   "native_ns": 940.25
+  },
+  {
+   "name": "dist/math.sqrt",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = 0\n    for i = 1, 63 do local dx, dy = data[i] - 1, data[i+1] - 2; s += math.sqrt(dx*dx + dy*dy) end\n    acc += s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 2584.7,
+   "native_ns": 2353.25
+  },
+  {
+   "name": "fields/repeated obj.x",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\nlocal obj = {x = 1.5, y = 2.5}\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = 0\n    for i = 1, 64 do s += data[i] * obj.x + obj.y end\n    acc += s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 1089.3,
+   "native_ns": 1089.75
+  },
+  {
+   "name": "append/t[#t+1]",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local t = {}\n    for i = 1, 32 do t[#t + 1] = i end\n    acc += #t\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 1463.3,
+   "native_ns": 1182.5
+  },
+  {
+   "name": "append/table.insert",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local t = {}\n    for i = 1, 32 do table.insert(t, i) end\n    acc += #t\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 1928.7,
+   "native_ns": 1083.5
+  },
+  {
+   "name": "concat/s = s .. x",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = ''\n    for i = 1, 8 do s = s .. 'ab' end\n    acc += #s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 324.1,
+   "native_ns": 303.5
+  },
+  {
+   "name": "concat/table.concat",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local p = table.create(8)\n    for i = 1, 8 do p[i] = 'ab' end\n    acc += #table.concat(p)\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 480.8,
+   "native_ns": 203.5
+  },
+  {
+   "name": "closure/new closure per iter",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local f = function(x) return x + acc end\n    acc += f(1) * 0\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 88.3,
+   "native_ns": 32.75
+  },
+  {
+   "name": "divconst/x * 0.25",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = 0\n    for i = 1, 64 do s += data[i] * 0.25 end\n    acc += s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 975.8,
+   "native_ns": 937
+  },
+  {
+   "name": "method/obj:get()",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\nlocal obj = {v = 2}\nfunction obj:get() return self.v end\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = 0\n    for i = 1, 16 do s += obj:get() end\n    acc += s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 705.6,
+   "native_ns": 660.5
+  },
+  {
+   "name": "clamp/math.clamp",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = 0\n    for i = 1, 64 do s += math.clamp(data[i], 2, 8) end\n    acc += s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 1449.1,
+   "native_ns": 1355.25
+  },
+  {
+   "name": "tuple/return {a,b}",
+   "source": "local data = table.create(64)\nfor i = 1, 64 do data[i] = (i * 7919) % 101 / 10 end\nlocal acc = 0\nlocal function mk(a, b) return {a, b} end\n\nlocal function bench(N)\n  for it = 1, N do\n    local s = 0\n    for i = 1, 16 do local p = mk(i, 2); s += p[1] + p[2] end\n    acc += s\n  end\n  return acc\nend\nreturn bench\n",
+   "studio_ns": 2711.2,
+   "native_ns": 1143.25
+  }
+ ]
+}

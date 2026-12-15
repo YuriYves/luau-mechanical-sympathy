@@ -70,7 +70,7 @@ namespace lms {
     if (studioFlagsMeta().luauTag != kLuauTag)
       Out.push_back(std::string("the Roblox Studio flag list was read for Luau ") + studioFlagsMeta().luauTag.c_str() +
                     " and lms runs Luau " + kLuauTag + ": bytecode may differ from what Studio compiles");
-    if (M.meta.status != "calibrated")
+    if (M.meta.status != "calibrated" && M.meta.status != "anchored")
       Out.push_back("the model is marked \"" + orUnknown(M.meta.status) +
                     "\", not \"calibrated\": absolute times are approximate");
     return Out;
@@ -88,6 +88,8 @@ namespace lms {
     Meta.set("calibrated", json::Value::makeString(M.meta.calibrated));
     Meta.set("machine", json::Value::makeString(M.meta.machine));
     Meta.set("status", json::Value::makeString(M.meta.status));
+    if (!M.localProfile.empty())
+      Out.set("local_profile", json::Value::makeString(M.localProfile));
     Out.set("tags_behind", json::Value::makeNumber(tagsBehind(M)));
     json::Value &Warnings = Out.set("warnings", json::Value::makeArray());
     for (const std::string &W : provenanceWarnings(M))
@@ -113,6 +115,10 @@ namespace lms {
       std::printf("model: calibrated on Luau %s in Roblox Studio %s, %s, %s (%s)\n", orUnknown(M.meta.luauTag).c_str(),
                   orUnknown(M.meta.studioVersion).c_str(), orUnknown(M.meta.calibrated).c_str(),
                   orUnknown(M.meta.machine).c_str(), orUnknown(M.meta.status).c_str());
+    if (!M.meta.anchored.empty())
+      std::printf("rescaled from Studio anchors: %s\n", M.meta.anchored.c_str());
+    if (!M.localProfile.empty())
+      std::printf("%s\n", M.localProfile.c_str());
     for (const std::string &W : provenanceWarnings(M))
       std::printf("warning: %s\n", W.c_str());
   }

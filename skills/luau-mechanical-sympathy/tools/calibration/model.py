@@ -10,6 +10,7 @@ session by the median ratio over opcodes both measured. Unit: 1 VM cycle = LOADN
 
 usage: python model.py [--status calibrated|provisional]
 """
+from datetime import date
 import json, statistics, sys
 
 import common
@@ -221,9 +222,18 @@ def op_table():
 
 
 def main(argv):
+    """python model.py [--status STATUS] [--anchors FIT]: writes ../lms/data/model.json."""
     meta = dict(META)
     if "--status" in argv:
         meta["status"] = argv[argv.index("--status") + 1]
+    anchored = json.load(open(argv[argv.index("--anchors") + 1])) if "--anchors" in argv else None
+    if anchored:
+        # A Luau release rescaled from the anchors (lms anchors fit --json): category factors on top of the costs
+        # calibrated on META's Luau version, which an older lms would ignore.
+        meta.update(status="anchored", min_lms_version="1.3.0", luau_tag=anchored["luau_tag"],
+                    studio_version=anchored["studio_version"],
+                    anchored=f"{date.today().isoformat()}, {len(anchored['anchors'])} anchors in Studio "
+                             f"{anchored['studio_version']}, costs calibrated on Luau {META['luau_tag']}")
     unit_ns = ops["LOADNIL"]
     model = {
         "unit": "1 VM cycle = the cost of LOADNIL, the cheapest bytecode. unit_ns is that cycle in nanoseconds of real "
@@ -249,6 +259,7 @@ def main(argv):
         "variants": variants,
         "api": {k: v for k, v in api_cat.items() if k != "_note"},
         "signals": sorted(SIGNALS),
+        **({"category_scale": {k: round(v, 4) for k, v in anchored["category_scale"].items()}} if anchored else {}),
         "verdict": {"k": json.load(open(common.data("verdict.json")))["k"], "noise": 0.02, "rel_sigma": REL_SIGMA,
                     "noncancel": NONCANCEL},
     }

@@ -13,6 +13,7 @@ lms solutions ...      the skill's catalog of tested solutions (see below)
 lms flags              the Luau flags lms sets, with where each value was read
 lms --version          lms, the Luau it runs, and the Luau the model was calibrated on
 lms update             bring this copy of the skill up to the latest on GitHub and rebuild lms
+lms build              time a few benchmarks here and predict Roblox on this computer from then on
 ```
 Useful options:
 - `--per N`: the file calls the code under test N times. The report then gives the cost per call and its share of a frame. This is the quickest way to answer "is this worth optimizing at all".
@@ -58,7 +59,7 @@ Setup code is priced too. Keep it small next to the workload, or run the workloa
 
 - It models the interpreter. `--!native` code is not modeled.
 - The model is calibrated on one Luau release. When lms runs a newer one, or the model is marked anything but `calibrated`, it prints a warning (and fills `warnings` in `--json`); `lms update` brings a newer model when the repository has one. Rankings between versions of the same code usually survive a few releases; absolute times are approximate until the model is recalibrated.
-- Costs were measured on a Haswell Pentium in Studio. On other desktop CPUs the absolute numbers shift and the ranking of versions mostly holds. On phones, and under native code, rankings can change; confirm there when it matters.
+- Costs were measured on a Haswell Pentium in Studio. On other desktop CPUs the absolute numbers shift and the ranking of versions mostly holds; `lms build` measures the shift for this computer. On phones, and under native code, rankings can change; confirm there when it matters.
 - It prices instructions; it does not model the CPU cache. Layout effects that only appear when data outgrows the cache (SoA against AoS at 65,536 entities) need `Bench`.
 - API members that were never measured get an average price. Physics, replication, rendering and property-changed events are not simulated.
 - `SharedTable` runs as a plain table, so its real cost (11x a plain table per read, 27x per write) is not in the model. `Random` methods are priced as generic engine calls.
@@ -72,7 +73,13 @@ Opcode and builtin names come from the Luau checkout at build time, so a new Lua
 
 The Luau flags live in `data/flags.json`. `update_flags.sh` regenerates it from Roblox's public client settings and rebuilds lms. That endpoint only lists the flags Roblox overrides, and it has disagreed with Studio (it reported `LuauOptimizeExportTable` off while Studio had it on), so values read inside Studio win: `lms flags --studio-script` prints a one-line snippet for the command bar, and `./update_flags.sh dump.json` merges its output. A value read in Studio is kept until a newer dump replaces it.
 
-Recalibrating the costs themselves needs Studio; `tools/calibration/README.md` has the steps.
+### Other computers
+
+`lms build` times 14 anchors, benchmarks built like real code, with the open-source Luau that lms runs, and compares them with the same run on the calibration machine. It fits one factor for VM work and one for allocation (table indexing and calls get theirs too, but the model folds most of their cost into VM work, so they stay near the common factor), pulled toward a common factor so that a group few anchors exercise cannot run away. The result goes to `build/profile.json`, and every prediction uses it from then on; `--version` says so, `--reference` ignores it, `lms build --remove` deletes it. It takes a few seconds.
+
+The factors carry a compiler difference along with the CPU one. Measured on the calibration machine, lms (MSYS2 gcc) and Studio agree within about 10% on VM work, Studio allocates 1.3 to 2.8 times slower, and lms runs `%` and `//` up to twice as slowly because gcc calls `floor()` for them. The anchors avoid those operators, and the factors are ratios between two runs of lms, so the allocator and `floor()` differences cancel when both machines use the same compiler. A build made with another compiler shifts every factor a little.
+
+Recalibrating the costs themselves needs Studio; `tools/calibration/README.md` has the steps. After a Luau release without new opcodes, the anchors are enough: `lms anchors studio` prints a script for the command bar, and `lms anchors fit` turns what it prints into factors for the model.
 
 ## Solutions
 

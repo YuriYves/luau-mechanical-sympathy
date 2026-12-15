@@ -22,7 +22,8 @@ def lms_json(args, source):
     os.write(fd, source.encode("utf-8"))
     os.close(fd)
     try:
-        extra = [] if args[0] == "trace" else ["--json"]
+        # --reference: predict the calibration machine even when `lms build` saved a local profile here
+        extra = [] if args[0] == "trace" else ["--json", "--reference"]
         r = subprocess.run([LMS, args[0], path, *args[1:], *extra], capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(r.stderr)

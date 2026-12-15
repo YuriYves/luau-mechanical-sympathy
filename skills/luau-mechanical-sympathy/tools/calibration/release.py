@@ -151,7 +151,8 @@ def report(old_tag):
                     "marked provisional: lms warns that absolute times are approximate.\n")
     lines.append("\n## Verdict\n")
     lines.append(("Needs a Studio calibration (tools/calibration/README.md): " + "; ".join(reasons)) if needs else
-                 "Nothing points to a cost change. Review the diff and merge; recalibrate when convenient.")
+                 "Nothing points to a cost change. Review the diff and merge; rescale from the anchors "
+                 "(lms anchors studio, then lms anchors fit) when convenient.")
     open("report.md", "w", encoding="utf-8").write("\n".join(lines) + "\n")
     print("\n".join(lines))
     output(needs_calibration=str(needs).lower())
