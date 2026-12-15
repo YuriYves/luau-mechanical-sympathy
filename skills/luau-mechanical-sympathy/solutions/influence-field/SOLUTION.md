@@ -1,7 +1,7 @@
 ---
 id: influence-field
 title: Influence field (sources splat, consumers read one cell)
-summary: Inverts "every blade tests every player": sources write a fading push into a grid, consumers read one cell. Grass, foliage, water.
+summary: 'Inverts "every blade tests every player": sources write a fading push into a grid, consumers read one cell. Grass, foliage, water.'
 tags: [spatial, field, grass, simulation]
 module: InfluenceField.luau
 test: test.luau

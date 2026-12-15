@@ -61,6 +61,7 @@ Setup code is priced too. Keep it small next to the workload, or run the workloa
 - The model is calibrated on one Luau release. When lms runs a newer one, or the model is marked anything but `calibrated`, it prints a warning (and fills `warnings` in `--json`); `lms update` brings a newer model when the repository has one. Rankings between versions of the same code usually survive a few releases; absolute times are approximate until the model is recalibrated.
 - Costs were measured on a Haswell Pentium in Studio. On other desktop CPUs the absolute numbers shift and the ranking of versions mostly holds; `lms build` measures the shift for this computer. On phones, and under native code, rankings can change; confirm there when it matters.
 - It prices instructions; it does not model the CPU cache. Layout effects that only appear when data outgrows the cache (SoA against AoS at 65,536 entities) need `Bench`.
+- String building with `..` is priced per operation and per part, not by length or by converting numbers. Short strings come out right; `'item' .. i` took 2.0 times the predicted time in Studio, and growing a string to 256 characters 2.6 times. Time string-heavy code with `Bench`.
 - API members that were never measured get an average price. Physics, replication, rendering and property-changed events are not simulated.
 - `SharedTable` runs as a plain table, so its real cost (11x a plain table per read, 27x per write) is not in the model. `Random` methods are priced as generic engine calls.
 - Allocation and GC cost carry about ±30% error for short-lived garbage. The collector's real cost also grows with the amount of live data it traces, which a small test file does not have.
@@ -104,11 +105,11 @@ Some solutions build on others: `grass-chunk` requires `influence-field`, `sprin
 ### Adding a solution
 
 A solution folder needs:
-- `SOLUTION.md`, starting with front matter between `---` lines: `id` (the folder's name), `title`, `summary` (one line), `tags` (`[a, b]`), `module` (the file name), `test`, and optionally `bench`, `requires` (other solution ids) and `see` (reference files it relies on). The body starts with `# ` and has the sections `When to use`, `When not to use`, `How it works`, `Cost` and `Usage`.
+- `SOLUTION.md`, starting with front matter between `---` lines: `id` (the folder's name), `title`, `summary` (one line), `tags` (`[a, b]`), `module` (the file name), `test`, and optionally `bench`, `requires` (other solution ids) and `see` (reference files it relies on). It must be valid YAML: a value with `: ` in it goes in quotes. The body starts with `# ` and has the sections `When to use`, `When not to use`, `How it works`, `Cost` and `Usage`.
 - The module, in the house style of the other solutions.
 - `test.luau`, which fails with an error when the module is wrong. It runs under `lms` with the Roblox mock, so Instance code needs a stand-in for what the mock lacks.
 - `bench.luau` when the cost claim comes from `lms`. Costs measured in Studio go in `Cost` with the machine and the setup.
-Then run `lms solutions index` and `lms solutions check`. `check` fails on a missing key or section, an id that does not match the folder, a `see` or `requires` that names nothing, a relative link to a missing file, a test or benchmark that errors, and an `INDEX.md` that is out of date.
+Then run `lms solutions index` and `lms solutions check`. `check` fails on a missing key or section, front matter a YAML parser would refuse, an id that does not match the folder, a `see` or `requires` that names nothing, a relative link to a missing file, a test or benchmark that errors, and an `INDEX.md` that is out of date.
 
 ## Bench
 

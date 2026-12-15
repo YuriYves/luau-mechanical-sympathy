@@ -532,9 +532,11 @@ print("A:" .. version() .. ":" .. table.concat(out, ";"))
 			std::vector<PerGroup> W;
 			std::vector<double> Reference, Ratios;
 			for (size_t I = 0; I < P.size(); ++I) {
+				// Against the Studio times the anchors shipped with, so the factors hold only what changed since the calibration. Against the model's predictions they would also absorb its errors, which are large for some anchors (string building).
+				double Before = K.anchors[I].studioNs > 0 ? K.anchors[I].studioNs : P[I].ns;
 				W.push_back(P[I].shares);
-				Reference.push_back(P[I].ns);
-				Ratios.push_back(Measured[I] / P[I].ns);
+				Reference.push_back(Before);
+				Ratios.push_back(Measured[I] / Before);
 			}
 			Fit F = fit(W, Ratios);
 			std::string Tag = Version.substr(0, Version.find('.', Version.find('.') + 1));
@@ -544,9 +546,9 @@ print("A:" .. version() .. ":" .. table.concat(out, ";"))
 				Out.set("luau_tag", json::Value::makeString(Tag));
 				std::printf("%s\n", json::dump(Out, 1).c_str());
 			} else {
-				std::printf("Roblox Studio %s (Luau %s) against the model (calibrated on Luau %s)\n\n", Version.c_str(),
-					Tag.c_str(), baseModel().meta.luauTag.c_str());
-				printFit(F, K, Reference, Measured, "lms", "Studio");
+				std::printf("Roblox Studio %s (Luau %s) against the anchors' reference times (Luau %s)\n\n", Version.c_str(),
+					Tag.c_str(), K.luauTag.c_str());
+				printFit(F, K, Reference, Measured, "reference", "Studio");
 				std::printf("\nsave this with --json and run `python model.py --anchors FILE` in tools/calibration\n");
 			}
 			return 0;

@@ -7,11 +7,12 @@
   python anchors.py write [TIMES]       ../lms/data/anchors.json: the chosen anchors with their Studio times and,
                                         from TIMES, their native times on the calibration machine
 
-The anchors are a subset of REAL_CASES (cases.py), so their Studio times are already in data/studio_realcases.txt.
+The Studio times are the median of the A: lines in data/studio_anchors.txt, one Studio session that timed every anchor.
+When the anchors or their order change, time them again with `lms anchors studio` and replace that file.
 After a Luau release, `lms anchors studio` prints the script that times them in Studio and `lms anchors fit` turns its
 output into category factors; `python model.py --anchors FIT` writes them into the model.
 """
-import json, math, os, sys
+import json, math, os, statistics, sys
 from datetime import date
 
 import cases, common, validate
@@ -35,7 +36,7 @@ ANCHORS = [
 	("closure", "new closure per iter"),
 	("tuple", "return {a,b}"),
 	]
-# String building with .., memory-bound: on four GitHub runners it ran 35 to 73% slower than their common factor, so it gets its own group, and the group needs more than one anchor to be fitted. Not in REAL_CASES, so without Studio times: lms build only compares native times.
+# String building with .., memory-bound: on four GitHub runners it ran 35 to 73% slower than their common factor, so it gets its own group, and the group needs more than one anchor to be fitted. Not in REAL_CASES.
 EXTRA_ANCHORS = [
 	("strings", "key .. i", "", "local s = 0\nfor i = 1, 32 do local k = 'item' .. i; s += #k end\nacc += s"),
 	("strings", "a .. b .. c", "local names = table.create(32)\nfor i = 1, 32 do names[i] = 'name' .. i end\n", "local s = 0\nfor i = 1, 32 do local t = names[i] .. '-' .. names[33 - i] .. '-' .. names[i]; s += #t end\nacc += s"),
@@ -48,6 +49,13 @@ ANCHORS_JSON = os.path.join(common.LMS_DIR, "data", "anchors.json")
 
 def studio_times():
 	return validate.measured(common.data("studio_realcases.txt"), validate.SERIES_REAL)
+
+
+def anchor_times():
+	"""(Studio version, median of the passes per anchor) from the A: lines of data/studio_anchors.txt."""
+	lines = [l.strip().split(":") for l in open(common.data("studio_anchors.txt"), encoding="utf-8") if l.startswith("A:")]
+	rows = [[float(v) for v in l[2].split(";")] for l in lines]
+	return lines[-1][1], [statistics.median(c) for c in zip(*rows)]
 
 
 def entries(chosen=None):
@@ -64,7 +72,8 @@ def entries(chosen=None):
 
 
 def document(anchors, native_machine):
-	return {"meta": {"luau_tag": "0.750", "studio_version": "0.750.0.7502041", "native_machine": native_machine,
+	version = anchor_times()[0]
+	return {"meta": {"luau_tag": ".".join(version.split(".")[:2]), "studio_version": version, "native_machine": native_machine,
 		"written": date.today().isoformat()},
 		"k1": K1, "k2": K2, "trials": TRIALS, "native_trials": 30, "anchors": anchors}
 
@@ -108,6 +117,10 @@ def main(argv):
 	elif argv[:1] == ["write"]:
 		anchors = entries(set(ANCHORS))
 		assert len(anchors) == len(ANCHORS) + len(EXTRA_ANCHORS), "an anchor is missing from REAL_CASES"
+		measured = anchor_times()[1]
+		assert len(measured) == len(anchors), "data/studio_anchors.txt was timed with other anchors"
+		for a, ns in zip(anchors, measured):
+			a["studio_ns"] = round(ns, 2)
 		machine = ""
 		if len(argv) > 1:
 			times = native(argv[1])

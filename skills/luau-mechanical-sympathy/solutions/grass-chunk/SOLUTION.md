@@ -1,7 +1,7 @@
 ---
 id: grass-chunk
 title: Interactive grass chunk (wind, push, spring back)
-summary: A full example built from three solutions: one EditableMesh of blades that sway in the wind, bend away from players and spring back, sleeping when nobody is near.
+summary: "A full example built from three solutions: one EditableMesh of blades that sway in the wind, bend away from players and spring back, sleeping when nobody is near."
 tags: [grass, foliage, editablemesh, simulation, example]
 module: GrassChunk.luau
 test: test.luau
