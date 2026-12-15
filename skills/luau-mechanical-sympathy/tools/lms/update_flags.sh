@@ -6,7 +6,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 LMS="$HERE/build/lms"
-[ -x "$LMS" ] || [ -x "$LMS.exe" ] || "$HERE/build.sh"
+[ -x "$LMS" ] || [ -x "$LMS.exe" ] || bash "$HERE/build.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 curl -fsS https://clientsettingscdn.roblox.com/v2/settings/application/PCStudioApp -o "$TMP/settings.json"
@@ -16,4 +16,4 @@ ARGS=(--endpoint "$TMP/settings.json" --studio-version "$VERSION")
 [ $# -ge 1 ] && ARGS+=(--studio "$1")
 "$LMS" flags --update "${ARGS[@]}" > "$TMP/flags.json"
 mv "$TMP/flags.json" "$HERE/data/flags.json"
-"$HERE/build.sh"
+bash "$HERE/build.sh"
