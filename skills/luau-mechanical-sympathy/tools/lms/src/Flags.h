@@ -1,9 +1,7 @@
 //===--- Flags.h - Luau flags as Roblox Studio sets them --------*- C++ -*-===//
 // Part of luau-mechanical-sympathy (lms).
 //===----------------------------------------------------------------------===//
-// Luau ships new compiler and VM behaviour behind flags that are off by default in the open-source build. Roblox turns some of them on, and they change the bytecode (table.create and table.clear become builtins, required functions are not inlined, @noinline exists).
-// lms sets every Luau flag it is built with to the value in data/flags.json, so it compiles and runs code the way Studio does.
-// `lms flags --update` regenerates that file from Roblox's public client settings and, when given one, a dump read inside Studio; the Studio dump wins.
+// Luau ships new compiler and VM behaviour behind flags that are off by default in the open-source build. Roblox turns some of them on, and they change the bytecode (table.create and table.clear become builtins, required functions are not inlined, @noinline exists). lms sets every Luau flag it is built with to the value in data/flags.json, so it compiles and runs code the way Studio does. `lms flags --update` regenerates that file from Roblox's public client settings and, when given one, a dump read inside Studio; the Studio dump wins.
 //===----------------------------------------------------------------------===//
 
 #pragma once

@@ -1,4 +1,5 @@
-#!/usr/bin/env bash Builds lms. Needs git, CMake 3.16+, Ninja and a C++17 compiler (Windows: MSYS2 ucrt64 gcc).
+#!/usr/bin/env bash
+# Builds lms. Needs git, CMake 3.16+, Ninja and a C++17 compiler (Windows: MSYS2 ucrt64 gcc).
 # LUAU_SRC: a luau-lang/luau checkout. Cloned into .luau at LUAU_TAG when missing, and moved to LUAU_TAG when it is a checkout of another version.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"

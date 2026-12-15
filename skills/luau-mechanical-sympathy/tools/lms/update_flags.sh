@@ -1,4 +1,5 @@
-#!/usr/bin/env bash Regenerates data/flags.json from Roblox's public client settings, then rebuilds lms.
+#!/usr/bin/env bash
+# Regenerates data/flags.json from Roblox's public client settings, then rebuilds lms.
 # usage: ./update_flags.sh [STUDIO_DUMP]
 # STUDIO_DUMP: the output of `lms flags --studio-script` run in the Studio command bar, saved to a file. Values read in Studio win over the endpoint and are kept until a newer dump replaces them.
 set -euo pipefail
