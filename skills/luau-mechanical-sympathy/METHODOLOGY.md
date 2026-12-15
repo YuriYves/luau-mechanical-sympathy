@@ -63,7 +63,7 @@ Then measure, and compare against the prediction. A measurement far from the est
 7. Watch allocation. A candidate that allocates leaves collector work that can land in another candidate's time. `Bench` reports bytes per call; time allocating candidates alone as well, and remember that the real cost of garbage grows with the live data in the game.
 8. Make each sample long enough. Samples under a millisecond measure the timer. `Bench` scales the repeat count so each sample takes about 2 ms.
 9. Check the result is used. Luau does not remove unused computation the way C compilers do, but a candidate that skips work (an early `break`, a loop whose bound ended up 0) will look fast. Sum the results into a variable read afterwards.
-10. Run in a local place. Not in a Team Create session with other people, and not in the user's working place without asking. Prefer detached Instances; do not change the DataModel unless the user agrees.
+10. Run in a local place when possible; not in a Team Create session with other people, and not in the user's working place without asking. Prefer detached Instances; do not change the DataModel unless the user agrees. This is optional, but keep in mind numbers can vary.
 
 ## Engine work that happens later
 
