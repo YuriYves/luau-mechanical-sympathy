@@ -4,8 +4,8 @@
  "loadnil_isolated_ns": 1.25,
  "harness_scale": 0.8938,
  "meta": {
-  "schema_version": 1,
-  "min_lms_version": "1.0.0",
+  "schema_version": 2,
+  "min_lms_version": "1.1.0",
   "luau_tag": "0.750",
   "studio_version": "0.750",
   "calibrated": "2026-12-14",
@@ -112,11 +112,6 @@
    1.881871,
    0.0
   ],
-  "FASTCALL1#2": [
-   4.045648,
-   5.525484,
-   0.0
-  ],
   "LENGTH": [
    6.200658,
    2.91522,
@@ -130,16 +125,6 @@
   "SETTABLE": [
    4.800961,
    3.072364,
-   0.0
-  ],
-  "FASTCALL1#12": [
-   4.485432,
-   5.525484,
-   0.0
-  ],
-  "FASTCALL2#18": [
-   4.367814,
-   5.525484,
    0.0
   ],
   "GETTABLE": [
@@ -467,3512 +452,2552 @@
    4.902,
    0.0
   ],
-  "FASTCALL#0": [
+  "FASTCALL1#MATH_ABS": [
+   4.045648,
+   5.525484,
+   0.0
+  ],
+  "FASTCALL1#MATH_FLOOR": [
+   4.485432,
+   5.525484,
+   0.0
+  ],
+  "FASTCALL2#MATH_MAX": [
+   4.367814,
+   5.525484,
+   0.0
+  ],
+  "FASTCALL#NONE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#0": [
+  "FASTCALL1#NONE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#0": [
+  "FASTCALL2#NONE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#0": [
+  "FASTCALL2K#NONE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#0": [
+  "FASTCALL3#NONE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#1": [
+  "FASTCALL#ASSERT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#1": [
+  "FASTCALL1#ASSERT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#1": [
+  "FASTCALL2#ASSERT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#1": [
+  "FASTCALL2K#ASSERT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#1": [
+  "FASTCALL3#ASSERT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#2": [
+  "FASTCALL#MATH_ABS": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#2": [
+  "FASTCALL2#MATH_ABS": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#2": [
+  "FASTCALL2K#MATH_ABS": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#2": [
+  "FASTCALL3#MATH_ABS": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#3": [
+  "FASTCALL#MATH_ACOS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#3": [
+  "FASTCALL1#MATH_ACOS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#3": [
+  "FASTCALL2#MATH_ACOS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#3": [
+  "FASTCALL2K#MATH_ACOS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#3": [
+  "FASTCALL3#MATH_ACOS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#4": [
+  "FASTCALL#MATH_ASIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#4": [
+  "FASTCALL1#MATH_ASIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#4": [
+  "FASTCALL2#MATH_ASIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#4": [
+  "FASTCALL2K#MATH_ASIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#4": [
+  "FASTCALL3#MATH_ASIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#5": [
+  "FASTCALL#MATH_ATAN2": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#5": [
+  "FASTCALL1#MATH_ATAN2": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#5": [
+  "FASTCALL2#MATH_ATAN2": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#5": [
+  "FASTCALL2K#MATH_ATAN2": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#5": [
+  "FASTCALL3#MATH_ATAN2": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#6": [
+  "FASTCALL#MATH_ATAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#6": [
+  "FASTCALL1#MATH_ATAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#6": [
+  "FASTCALL2#MATH_ATAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#6": [
+  "FASTCALL2K#MATH_ATAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#6": [
+  "FASTCALL3#MATH_ATAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#7": [
+  "FASTCALL#MATH_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#7": [
+  "FASTCALL1#MATH_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#7": [
+  "FASTCALL2#MATH_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#7": [
+  "FASTCALL2K#MATH_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#7": [
+  "FASTCALL3#MATH_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#8": [
+  "FASTCALL#MATH_COSH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#8": [
+  "FASTCALL1#MATH_COSH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#8": [
+  "FASTCALL2#MATH_COSH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#8": [
+  "FASTCALL2K#MATH_COSH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#8": [
+  "FASTCALL3#MATH_COSH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#9": [
+  "FASTCALL#MATH_COS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#9": [
+  "FASTCALL1#MATH_COS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#9": [
+  "FASTCALL2#MATH_COS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#9": [
+  "FASTCALL2K#MATH_COS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#9": [
+  "FASTCALL3#MATH_COS": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#10": [
+  "FASTCALL#MATH_DEG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#10": [
+  "FASTCALL1#MATH_DEG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#10": [
+  "FASTCALL2#MATH_DEG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#10": [
+  "FASTCALL2K#MATH_DEG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#10": [
+  "FASTCALL3#MATH_DEG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#11": [
+  "FASTCALL#MATH_EXP": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#11": [
+  "FASTCALL1#MATH_EXP": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#11": [
+  "FASTCALL2#MATH_EXP": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#11": [
+  "FASTCALL2K#MATH_EXP": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#11": [
+  "FASTCALL3#MATH_EXP": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#12": [
+  "FASTCALL#MATH_FLOOR": [
    6.715,
    6.715,
    0.0
   ],
-  "FASTCALL2#12": [
+  "FASTCALL2#MATH_FLOOR": [
    6.715,
    6.715,
    0.0
   ],
-  "FASTCALL2K#12": [
+  "FASTCALL2K#MATH_FLOOR": [
    6.715,
    6.715,
    0.0
   ],
-  "FASTCALL3#12": [
+  "FASTCALL3#MATH_FLOOR": [
    6.715,
    6.715,
    0.0
   ],
-  "FASTCALL#13": [
+  "FASTCALL#MATH_FMOD": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#13": [
+  "FASTCALL1#MATH_FMOD": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#13": [
+  "FASTCALL2#MATH_FMOD": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#13": [
+  "FASTCALL2K#MATH_FMOD": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#13": [
+  "FASTCALL3#MATH_FMOD": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#14": [
+  "FASTCALL#MATH_FREXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#14": [
+  "FASTCALL1#MATH_FREXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#14": [
+  "FASTCALL2#MATH_FREXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#14": [
+  "FASTCALL2K#MATH_FREXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#14": [
+  "FASTCALL3#MATH_FREXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#15": [
+  "FASTCALL#MATH_LDEXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#15": [
+  "FASTCALL1#MATH_LDEXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#15": [
+  "FASTCALL2#MATH_LDEXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#15": [
+  "FASTCALL2K#MATH_LDEXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#15": [
+  "FASTCALL3#MATH_LDEXP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#16": [
+  "FASTCALL#MATH_LOG10": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#16": [
+  "FASTCALL1#MATH_LOG10": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#16": [
+  "FASTCALL2#MATH_LOG10": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#16": [
+  "FASTCALL2K#MATH_LOG10": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#16": [
+  "FASTCALL3#MATH_LOG10": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#17": [
+  "FASTCALL#MATH_LOG": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#17": [
+  "FASTCALL1#MATH_LOG": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#17": [
+  "FASTCALL2#MATH_LOG": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#17": [
+  "FASTCALL2K#MATH_LOG": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#17": [
+  "FASTCALL3#MATH_LOG": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#18": [
+  "FASTCALL#MATH_MAX": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#18": [
+  "FASTCALL1#MATH_MAX": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#18": [
+  "FASTCALL2K#MATH_MAX": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#18": [
+  "FASTCALL3#MATH_MAX": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#19": [
+  "FASTCALL#MATH_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#19": [
+  "FASTCALL1#MATH_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#19": [
+  "FASTCALL2#MATH_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#19": [
+  "FASTCALL2K#MATH_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#19": [
+  "FASTCALL3#MATH_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#20": [
+  "FASTCALL#MATH_MODF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#20": [
+  "FASTCALL1#MATH_MODF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#20": [
+  "FASTCALL2#MATH_MODF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#20": [
+  "FASTCALL2K#MATH_MODF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#20": [
+  "FASTCALL3#MATH_MODF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#21": [
+  "FASTCALL#MATH_POW": [
    43.375,
    43.375,
    0.0
   ],
-  "FASTCALL1#21": [
+  "FASTCALL1#MATH_POW": [
    43.375,
    43.375,
    0.0
   ],
-  "FASTCALL2#21": [
+  "FASTCALL2#MATH_POW": [
    43.375,
    43.375,
    0.0
   ],
-  "FASTCALL2K#21": [
+  "FASTCALL2K#MATH_POW": [
    43.375,
    43.375,
    0.0
   ],
-  "FASTCALL3#21": [
+  "FASTCALL3#MATH_POW": [
    43.375,
    43.375,
    0.0
   ],
-  "FASTCALL#22": [
+  "FASTCALL#MATH_RAD": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#22": [
+  "FASTCALL1#MATH_RAD": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#22": [
+  "FASTCALL2#MATH_RAD": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#22": [
+  "FASTCALL2K#MATH_RAD": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#22": [
+  "FASTCALL3#MATH_RAD": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#23": [
+  "FASTCALL#MATH_SINH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#23": [
+  "FASTCALL1#MATH_SINH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#23": [
+  "FASTCALL2#MATH_SINH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#23": [
+  "FASTCALL2K#MATH_SINH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#23": [
+  "FASTCALL3#MATH_SINH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#24": [
+  "FASTCALL#MATH_SIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#24": [
+  "FASTCALL1#MATH_SIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#24": [
+  "FASTCALL2#MATH_SIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#24": [
+  "FASTCALL2K#MATH_SIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#24": [
+  "FASTCALL3#MATH_SIN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#25": [
+  "FASTCALL#MATH_SQRT": [
    6.801,
    6.801,
    0.0
   ],
-  "FASTCALL1#25": [
+  "FASTCALL1#MATH_SQRT": [
    6.801,
    6.801,
    0.0
   ],
-  "FASTCALL2#25": [
+  "FASTCALL2#MATH_SQRT": [
    6.801,
    6.801,
    0.0
   ],
-  "FASTCALL2K#25": [
+  "FASTCALL2K#MATH_SQRT": [
    6.801,
    6.801,
    0.0
   ],
-  "FASTCALL3#25": [
+  "FASTCALL3#MATH_SQRT": [
    6.801,
    6.801,
    0.0
   ],
-  "FASTCALL#26": [
+  "FASTCALL#MATH_TANH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#26": [
+  "FASTCALL1#MATH_TANH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#26": [
+  "FASTCALL2#MATH_TANH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#26": [
+  "FASTCALL2K#MATH_TANH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#26": [
+  "FASTCALL3#MATH_TANH": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#27": [
+  "FASTCALL#MATH_TAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL1#27": [
+  "FASTCALL1#MATH_TAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2#27": [
+  "FASTCALL2#MATH_TAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL2K#27": [
+  "FASTCALL2K#MATH_TAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL3#27": [
+  "FASTCALL3#MATH_TAN": [
    16.821,
    16.821,
    0.0
   ],
-  "FASTCALL#28": [
+  "FASTCALL#BIT32_ARSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#28": [
+  "FASTCALL1#BIT32_ARSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#28": [
+  "FASTCALL2#BIT32_ARSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#28": [
+  "FASTCALL2K#BIT32_ARSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#28": [
+  "FASTCALL3#BIT32_ARSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#29": [
+  "FASTCALL#BIT32_BAND": [
    7.519,
    7.519,
    0.0
   ],
-  "FASTCALL1#29": [
+  "FASTCALL1#BIT32_BAND": [
    7.519,
    7.519,
    0.0
   ],
-  "FASTCALL2#29": [
+  "FASTCALL2#BIT32_BAND": [
    7.519,
    7.519,
    0.0
   ],
-  "FASTCALL2K#29": [
+  "FASTCALL2K#BIT32_BAND": [
    7.519,
    7.519,
    0.0
   ],
-  "FASTCALL3#29": [
+  "FASTCALL3#BIT32_BAND": [
    7.519,
    7.519,
    0.0
   ],
-  "FASTCALL#30": [
+  "FASTCALL#BIT32_BNOT": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#30": [
+  "FASTCALL1#BIT32_BNOT": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#30": [
+  "FASTCALL2#BIT32_BNOT": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#30": [
+  "FASTCALL2K#BIT32_BNOT": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#30": [
+  "FASTCALL3#BIT32_BNOT": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#31": [
+  "FASTCALL#BIT32_BOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#31": [
+  "FASTCALL1#BIT32_BOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#31": [
+  "FASTCALL2#BIT32_BOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#31": [
+  "FASTCALL2K#BIT32_BOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#31": [
+  "FASTCALL3#BIT32_BOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#32": [
+  "FASTCALL#BIT32_BXOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#32": [
+  "FASTCALL1#BIT32_BXOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#32": [
+  "FASTCALL2#BIT32_BXOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#32": [
+  "FASTCALL2K#BIT32_BXOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#32": [
+  "FASTCALL3#BIT32_BXOR": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#33": [
+  "FASTCALL#BIT32_BTEST": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#33": [
+  "FASTCALL1#BIT32_BTEST": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#33": [
+  "FASTCALL2#BIT32_BTEST": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#33": [
+  "FASTCALL2K#BIT32_BTEST": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#33": [
+  "FASTCALL3#BIT32_BTEST": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#34": [
+  "FASTCALL#BIT32_EXTRACT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#34": [
+  "FASTCALL1#BIT32_EXTRACT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#34": [
+  "FASTCALL2#BIT32_EXTRACT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#34": [
+  "FASTCALL2K#BIT32_EXTRACT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#34": [
+  "FASTCALL3#BIT32_EXTRACT": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#35": [
+  "FASTCALL#BIT32_LROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#35": [
+  "FASTCALL1#BIT32_LROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#35": [
+  "FASTCALL2#BIT32_LROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#35": [
+  "FASTCALL2K#BIT32_LROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#35": [
+  "FASTCALL3#BIT32_LROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#36": [
+  "FASTCALL#BIT32_LSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#36": [
+  "FASTCALL1#BIT32_LSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#36": [
+  "FASTCALL2#BIT32_LSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#36": [
+  "FASTCALL2K#BIT32_LSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#36": [
+  "FASTCALL3#BIT32_LSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#37": [
+  "FASTCALL#BIT32_REPLACE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#37": [
+  "FASTCALL1#BIT32_REPLACE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#37": [
+  "FASTCALL2#BIT32_REPLACE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#37": [
+  "FASTCALL2K#BIT32_REPLACE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#37": [
+  "FASTCALL3#BIT32_REPLACE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#38": [
+  "FASTCALL#BIT32_RROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#38": [
+  "FASTCALL1#BIT32_RROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#38": [
+  "FASTCALL2#BIT32_RROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#38": [
+  "FASTCALL2K#BIT32_RROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#38": [
+  "FASTCALL3#BIT32_RROTATE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#39": [
+  "FASTCALL#BIT32_RSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#39": [
+  "FASTCALL1#BIT32_RSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#39": [
+  "FASTCALL2#BIT32_RSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#39": [
+  "FASTCALL2K#BIT32_RSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#39": [
+  "FASTCALL3#BIT32_RSHIFT": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#40": [
+  "FASTCALL#TYPE": [
    6.726,
    6.726,
    0.0
   ],
-  "FASTCALL1#40": [
+  "FASTCALL1#TYPE": [
    6.726,
    6.726,
    0.0
   ],
-  "FASTCALL2#40": [
+  "FASTCALL2#TYPE": [
    6.726,
    6.726,
    0.0
   ],
-  "FASTCALL2K#40": [
+  "FASTCALL2K#TYPE": [
    6.726,
    6.726,
    0.0
   ],
-  "FASTCALL3#40": [
+  "FASTCALL3#TYPE": [
    6.726,
    6.726,
    0.0
   ],
-  "FASTCALL#41": [
+  "FASTCALL#STRING_BYTE": [
    9.23,
    9.23,
    0.0
   ],
-  "FASTCALL1#41": [
+  "FASTCALL1#STRING_BYTE": [
    9.23,
    9.23,
    0.0
   ],
-  "FASTCALL2#41": [
+  "FASTCALL2#STRING_BYTE": [
    9.23,
    9.23,
    0.0
   ],
-  "FASTCALL2K#41": [
+  "FASTCALL2K#STRING_BYTE": [
    9.23,
    9.23,
    0.0
   ],
-  "FASTCALL3#41": [
+  "FASTCALL3#STRING_BYTE": [
    9.23,
    9.23,
    0.0
   ],
-  "FASTCALL#42": [
+  "FASTCALL#STRING_CHAR": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#42": [
+  "FASTCALL1#STRING_CHAR": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#42": [
+  "FASTCALL2#STRING_CHAR": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#42": [
+  "FASTCALL2K#STRING_CHAR": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#42": [
+  "FASTCALL3#STRING_CHAR": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#43": [
+  "FASTCALL#STRING_LEN": [
    6.765,
    6.765,
    0.0
   ],
-  "FASTCALL1#43": [
+  "FASTCALL1#STRING_LEN": [
    6.765,
    6.765,
    0.0
   ],
-  "FASTCALL2#43": [
+  "FASTCALL2#STRING_LEN": [
    6.765,
    6.765,
    0.0
   ],
-  "FASTCALL2K#43": [
+  "FASTCALL2K#STRING_LEN": [
    6.765,
    6.765,
    0.0
   ],
-  "FASTCALL3#43": [
+  "FASTCALL3#STRING_LEN": [
    6.765,
    6.765,
    0.0
   ],
-  "FASTCALL#44": [
+  "FASTCALL#TYPEOF": [
    9.459,
    9.459,
    0.0
   ],
-  "FASTCALL1#44": [
+  "FASTCALL1#TYPEOF": [
    9.459,
    9.459,
    0.0
   ],
-  "FASTCALL2#44": [
+  "FASTCALL2#TYPEOF": [
    9.459,
    9.459,
    0.0
   ],
-  "FASTCALL2K#44": [
+  "FASTCALL2K#TYPEOF": [
    9.459,
    9.459,
    0.0
   ],
-  "FASTCALL3#44": [
+  "FASTCALL3#TYPEOF": [
    9.459,
    9.459,
    0.0
   ],
-  "FASTCALL#45": [
+  "FASTCALL#STRING_SUB": [
    22.831,
    22.831,
    0.0
   ],
-  "FASTCALL1#45": [
+  "FASTCALL1#STRING_SUB": [
    22.831,
    22.831,
    0.0
   ],
-  "FASTCALL2#45": [
+  "FASTCALL2#STRING_SUB": [
    22.831,
    22.831,
    0.0
   ],
-  "FASTCALL2K#45": [
+  "FASTCALL2K#STRING_SUB": [
    22.831,
    22.831,
    0.0
   ],
-  "FASTCALL3#45": [
+  "FASTCALL3#STRING_SUB": [
    22.831,
    22.831,
    0.0
   ],
-  "FASTCALL#46": [
+  "FASTCALL#MATH_CLAMP": [
    8.093,
    8.093,
    0.0
   ],
-  "FASTCALL1#46": [
+  "FASTCALL1#MATH_CLAMP": [
    8.093,
    8.093,
    0.0
   ],
-  "FASTCALL2#46": [
+  "FASTCALL2#MATH_CLAMP": [
    8.093,
    8.093,
    0.0
   ],
-  "FASTCALL2K#46": [
+  "FASTCALL2K#MATH_CLAMP": [
    8.093,
    8.093,
    0.0
   ],
-  "FASTCALL3#46": [
+  "FASTCALL3#MATH_CLAMP": [
    8.093,
    8.093,
    0.0
   ],
-  "FASTCALL#47": [
+  "FASTCALL#MATH_SIGN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#47": [
+  "FASTCALL1#MATH_SIGN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#47": [
+  "FASTCALL2#MATH_SIGN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#47": [
+  "FASTCALL2K#MATH_SIGN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#47": [
+  "FASTCALL3#MATH_SIGN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#48": [
+  "FASTCALL#MATH_ROUND": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#48": [
+  "FASTCALL1#MATH_ROUND": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#48": [
+  "FASTCALL2#MATH_ROUND": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#48": [
+  "FASTCALL2K#MATH_ROUND": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#48": [
+  "FASTCALL3#MATH_ROUND": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#49": [
+  "FASTCALL#RAWSET": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#49": [
+  "FASTCALL1#RAWSET": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#49": [
+  "FASTCALL2#RAWSET": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#49": [
+  "FASTCALL2K#RAWSET": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#49": [
+  "FASTCALL3#RAWSET": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#50": [
+  "FASTCALL#RAWGET": [
    8.594,
    8.594,
    0.0
   ],
-  "FASTCALL1#50": [
+  "FASTCALL1#RAWGET": [
    8.594,
    8.594,
    0.0
   ],
-  "FASTCALL2#50": [
+  "FASTCALL2#RAWGET": [
    8.594,
    8.594,
    0.0
   ],
-  "FASTCALL2K#50": [
+  "FASTCALL2K#RAWGET": [
    8.594,
    8.594,
    0.0
   ],
-  "FASTCALL3#50": [
+  "FASTCALL3#RAWGET": [
    8.594,
    8.594,
    0.0
   ],
-  "FASTCALL#51": [
+  "FASTCALL#RAWEQUAL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#51": [
+  "FASTCALL1#RAWEQUAL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#51": [
+  "FASTCALL2#RAWEQUAL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#51": [
+  "FASTCALL2K#RAWEQUAL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#51": [
+  "FASTCALL3#RAWEQUAL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#52": [
+  "FASTCALL#TABLE_INSERT": [
    11.62,
    11.62,
    0.0
   ],
-  "FASTCALL1#52": [
+  "FASTCALL1#TABLE_INSERT": [
    11.62,
    11.62,
    0.0
   ],
-  "FASTCALL2#52": [
+  "FASTCALL2#TABLE_INSERT": [
    11.62,
    11.62,
    0.0
   ],
-  "FASTCALL2K#52": [
+  "FASTCALL2K#TABLE_INSERT": [
    11.62,
    11.62,
    0.0
   ],
-  "FASTCALL3#52": [
+  "FASTCALL3#TABLE_INSERT": [
    11.62,
    11.62,
    0.0
   ],
-  "FASTCALL#53": [
+  "FASTCALL#TABLE_UNPACK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#53": [
+  "FASTCALL1#TABLE_UNPACK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#53": [
+  "FASTCALL2#TABLE_UNPACK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#53": [
+  "FASTCALL2K#TABLE_UNPACK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#53": [
+  "FASTCALL3#TABLE_UNPACK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#54": [
+  "FASTCALL#VECTOR": [
    9.523,
    9.523,
    0.0
   ],
-  "FASTCALL1#54": [
+  "FASTCALL1#VECTOR": [
    9.523,
    9.523,
    0.0
   ],
-  "FASTCALL2#54": [
+  "FASTCALL2#VECTOR": [
    9.523,
    9.523,
    0.0
   ],
-  "FASTCALL2K#54": [
+  "FASTCALL2K#VECTOR": [
    9.523,
    9.523,
    0.0
   ],
-  "FASTCALL3#54": [
+  "FASTCALL3#VECTOR": [
    9.523,
    9.523,
    0.0
   ],
-  "FASTCALL#55": [
+  "FASTCALL#BIT32_COUNTLZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#55": [
+  "FASTCALL1#BIT32_COUNTLZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#55": [
+  "FASTCALL2#BIT32_COUNTLZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#55": [
+  "FASTCALL2K#BIT32_COUNTLZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#55": [
+  "FASTCALL3#BIT32_COUNTLZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#56": [
+  "FASTCALL#BIT32_COUNTRZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#56": [
+  "FASTCALL1#BIT32_COUNTRZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#56": [
+  "FASTCALL2#BIT32_COUNTRZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#56": [
+  "FASTCALL2K#BIT32_COUNTRZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#56": [
+  "FASTCALL3#BIT32_COUNTRZ": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#57": [
+  "FASTCALL#SELECT_VARARG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#57": [
+  "FASTCALL1#SELECT_VARARG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#57": [
+  "FASTCALL2#SELECT_VARARG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#57": [
+  "FASTCALL2K#SELECT_VARARG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#57": [
+  "FASTCALL3#SELECT_VARARG": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#58": [
+  "FASTCALL#RAWLEN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#58": [
+  "FASTCALL1#RAWLEN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#58": [
+  "FASTCALL2#RAWLEN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#58": [
+  "FASTCALL2K#RAWLEN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#58": [
+  "FASTCALL3#RAWLEN": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#59": [
+  "FASTCALL#BIT32_EXTRACTK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#59": [
+  "FASTCALL1#BIT32_EXTRACTK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#59": [
+  "FASTCALL2#BIT32_EXTRACTK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#59": [
+  "FASTCALL2K#BIT32_EXTRACTK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#59": [
+  "FASTCALL3#BIT32_EXTRACTK": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#60": [
+  "FASTCALL#GETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#60": [
+  "FASTCALL1#GETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#60": [
+  "FASTCALL2#GETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#60": [
+  "FASTCALL2K#GETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#60": [
+  "FASTCALL3#GETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#61": [
+  "FASTCALL#SETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#61": [
+  "FASTCALL1#SETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#61": [
+  "FASTCALL2#SETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#61": [
+  "FASTCALL2K#SETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#61": [
+  "FASTCALL3#SETMETATABLE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#62": [
+  "FASTCALL#TONUMBER": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#62": [
+  "FASTCALL1#TONUMBER": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#62": [
+  "FASTCALL2#TONUMBER": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#62": [
+  "FASTCALL2K#TONUMBER": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#62": [
+  "FASTCALL3#TONUMBER": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#63": [
+  "FASTCALL#TOSTRING": [
    59.025,
    59.025,
    0.0
   ],
-  "FASTCALL1#63": [
+  "FASTCALL1#TOSTRING": [
    59.025,
    59.025,
    0.0
   ],
-  "FASTCALL2#63": [
+  "FASTCALL2#TOSTRING": [
    59.025,
    59.025,
    0.0
   ],
-  "FASTCALL2K#63": [
+  "FASTCALL2K#TOSTRING": [
    59.025,
    59.025,
    0.0
   ],
-  "FASTCALL3#63": [
+  "FASTCALL3#TOSTRING": [
    59.025,
    59.025,
    0.0
   ],
-  "FASTCALL#64": [
+  "FASTCALL#BIT32_BYTESWAP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#64": [
+  "FASTCALL1#BIT32_BYTESWAP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#64": [
+  "FASTCALL2#BIT32_BYTESWAP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#64": [
+  "FASTCALL2K#BIT32_BYTESWAP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#64": [
+  "FASTCALL3#BIT32_BYTESWAP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#65": [
+  "FASTCALL#BUFFER_READI8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#65": [
+  "FASTCALL1#BUFFER_READI8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#65": [
+  "FASTCALL2#BUFFER_READI8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#65": [
+  "FASTCALL2K#BUFFER_READI8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#65": [
+  "FASTCALL3#BUFFER_READI8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#66": [
+  "FASTCALL#BUFFER_READU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#66": [
+  "FASTCALL1#BUFFER_READU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#66": [
+  "FASTCALL2#BUFFER_READU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#66": [
+  "FASTCALL2K#BUFFER_READU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#66": [
+  "FASTCALL3#BUFFER_READU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#67": [
+  "FASTCALL#BUFFER_WRITEU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#67": [
+  "FASTCALL1#BUFFER_WRITEU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#67": [
+  "FASTCALL2#BUFFER_WRITEU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#67": [
+  "FASTCALL2K#BUFFER_WRITEU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#67": [
+  "FASTCALL3#BUFFER_WRITEU8": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#68": [
+  "FASTCALL#BUFFER_READI16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#68": [
+  "FASTCALL1#BUFFER_READI16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#68": [
+  "FASTCALL2#BUFFER_READI16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#68": [
+  "FASTCALL2K#BUFFER_READI16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#68": [
+  "FASTCALL3#BUFFER_READI16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#69": [
+  "FASTCALL#BUFFER_READU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#69": [
+  "FASTCALL1#BUFFER_READU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#69": [
+  "FASTCALL2#BUFFER_READU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#69": [
+  "FASTCALL2K#BUFFER_READU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#69": [
+  "FASTCALL3#BUFFER_READU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#70": [
+  "FASTCALL#BUFFER_WRITEU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#70": [
+  "FASTCALL1#BUFFER_WRITEU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#70": [
+  "FASTCALL2#BUFFER_WRITEU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#70": [
+  "FASTCALL2K#BUFFER_WRITEU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#70": [
+  "FASTCALL3#BUFFER_WRITEU16": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#71": [
+  "FASTCALL#BUFFER_READI32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#71": [
+  "FASTCALL1#BUFFER_READI32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#71": [
+  "FASTCALL2#BUFFER_READI32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#71": [
+  "FASTCALL2K#BUFFER_READI32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#71": [
+  "FASTCALL3#BUFFER_READI32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#72": [
+  "FASTCALL#BUFFER_READU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#72": [
+  "FASTCALL1#BUFFER_READU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#72": [
+  "FASTCALL2#BUFFER_READU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#72": [
+  "FASTCALL2K#BUFFER_READU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#72": [
+  "FASTCALL3#BUFFER_READU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#73": [
+  "FASTCALL#BUFFER_WRITEU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#73": [
+  "FASTCALL1#BUFFER_WRITEU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#73": [
+  "FASTCALL2#BUFFER_WRITEU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#73": [
+  "FASTCALL2K#BUFFER_WRITEU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#73": [
+  "FASTCALL3#BUFFER_WRITEU32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#74": [
+  "FASTCALL#BUFFER_READF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#74": [
+  "FASTCALL1#BUFFER_READF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#74": [
+  "FASTCALL2#BUFFER_READF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#74": [
+  "FASTCALL2K#BUFFER_READF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#74": [
+  "FASTCALL3#BUFFER_READF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#75": [
+  "FASTCALL#BUFFER_WRITEF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#75": [
+  "FASTCALL1#BUFFER_WRITEF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#75": [
+  "FASTCALL2#BUFFER_WRITEF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#75": [
+  "FASTCALL2K#BUFFER_WRITEF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#75": [
+  "FASTCALL3#BUFFER_WRITEF32": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#76": [
+  "FASTCALL#BUFFER_READF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#76": [
+  "FASTCALL1#BUFFER_READF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#76": [
+  "FASTCALL2#BUFFER_READF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#76": [
+  "FASTCALL2K#BUFFER_READF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#76": [
+  "FASTCALL3#BUFFER_READF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#77": [
+  "FASTCALL#BUFFER_WRITEF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#77": [
+  "FASTCALL1#BUFFER_WRITEF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#77": [
+  "FASTCALL2#BUFFER_WRITEF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#77": [
+  "FASTCALL2K#BUFFER_WRITEF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#77": [
+  "FASTCALL3#BUFFER_WRITEF64": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#78": [
+  "FASTCALL#VECTOR_MAGNITUDE": [
    7.93,
    7.93,
    0.0
   ],
-  "FASTCALL1#78": [
+  "FASTCALL1#VECTOR_MAGNITUDE": [
    7.93,
    7.93,
    0.0
   ],
-  "FASTCALL2#78": [
+  "FASTCALL2#VECTOR_MAGNITUDE": [
    7.93,
    7.93,
    0.0
   ],
-  "FASTCALL2K#78": [
+  "FASTCALL2K#VECTOR_MAGNITUDE": [
    7.93,
    7.93,
    0.0
   ],
-  "FASTCALL3#78": [
+  "FASTCALL3#VECTOR_MAGNITUDE": [
    7.93,
    7.93,
    0.0
   ],
-  "FASTCALL#79": [
+  "FASTCALL#VECTOR_NORMALIZE": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#79": [
+  "FASTCALL1#VECTOR_NORMALIZE": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#79": [
+  "FASTCALL2#VECTOR_NORMALIZE": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#79": [
+  "FASTCALL2K#VECTOR_NORMALIZE": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#79": [
+  "FASTCALL3#VECTOR_NORMALIZE": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#80": [
+  "FASTCALL#VECTOR_CROSS": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#80": [
+  "FASTCALL1#VECTOR_CROSS": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#80": [
+  "FASTCALL2#VECTOR_CROSS": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#80": [
+  "FASTCALL2K#VECTOR_CROSS": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#80": [
+  "FASTCALL3#VECTOR_CROSS": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#81": [
+  "FASTCALL#VECTOR_DOT": [
    7.523,
    7.523,
    0.0
   ],
-  "FASTCALL1#81": [
+  "FASTCALL1#VECTOR_DOT": [
    7.523,
    7.523,
    0.0
   ],
-  "FASTCALL2#81": [
+  "FASTCALL2#VECTOR_DOT": [
    7.523,
    7.523,
    0.0
   ],
-  "FASTCALL2K#81": [
+  "FASTCALL2K#VECTOR_DOT": [
    7.523,
    7.523,
    0.0
   ],
-  "FASTCALL3#81": [
+  "FASTCALL3#VECTOR_DOT": [
    7.523,
    7.523,
    0.0
   ],
-  "FASTCALL#82": [
+  "FASTCALL#VECTOR_FLOOR": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#82": [
+  "FASTCALL1#VECTOR_FLOOR": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#82": [
+  "FASTCALL2#VECTOR_FLOOR": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#82": [
+  "FASTCALL2K#VECTOR_FLOOR": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#82": [
+  "FASTCALL3#VECTOR_FLOOR": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#83": [
+  "FASTCALL#VECTOR_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#83": [
+  "FASTCALL1#VECTOR_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#83": [
+  "FASTCALL2#VECTOR_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#83": [
+  "FASTCALL2K#VECTOR_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#83": [
+  "FASTCALL3#VECTOR_CEIL": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#84": [
+  "FASTCALL#VECTOR_ABS": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL1#84": [
+  "FASTCALL1#VECTOR_ABS": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2#84": [
+  "FASTCALL2#VECTOR_ABS": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL2K#84": [
+  "FASTCALL2K#VECTOR_ABS": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL3#84": [
+  "FASTCALL3#VECTOR_ABS": [
    6.818,
    6.818,
    0.0
   ],
-  "FASTCALL#85": [
+  "FASTCALL#VECTOR_SIGN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#85": [
+  "FASTCALL1#VECTOR_SIGN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#85": [
+  "FASTCALL2#VECTOR_SIGN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#85": [
+  "FASTCALL2K#VECTOR_SIGN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#85": [
+  "FASTCALL3#VECTOR_SIGN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#86": [
+  "FASTCALL#VECTOR_CLAMP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#86": [
+  "FASTCALL1#VECTOR_CLAMP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#86": [
+  "FASTCALL2#VECTOR_CLAMP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#86": [
+  "FASTCALL2K#VECTOR_CLAMP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#86": [
+  "FASTCALL3#VECTOR_CLAMP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#87": [
+  "FASTCALL#VECTOR_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#87": [
+  "FASTCALL1#VECTOR_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#87": [
+  "FASTCALL2#VECTOR_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#87": [
+  "FASTCALL2K#VECTOR_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#87": [
+  "FASTCALL3#VECTOR_MIN": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#88": [
+  "FASTCALL#VECTOR_MAX": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL1#88": [
+  "FASTCALL1#VECTOR_MAX": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2#88": [
+  "FASTCALL2#VECTOR_MAX": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL2K#88": [
+  "FASTCALL2K#VECTOR_MAX": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL3#88": [
+  "FASTCALL3#VECTOR_MAX": [
    7.567,
    7.567,
    0.0
   ],
-  "FASTCALL#89": [
+  "FASTCALL#MATH_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#89": [
+  "FASTCALL1#MATH_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#89": [
+  "FASTCALL2#MATH_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#89": [
+  "FASTCALL2K#MATH_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#89": [
+  "FASTCALL3#MATH_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#90": [
+  "FASTCALL#VECTOR_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#90": [
+  "FASTCALL1#VECTOR_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#90": [
+  "FASTCALL2#VECTOR_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#90": [
+  "FASTCALL2K#VECTOR_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#90": [
+  "FASTCALL3#VECTOR_LERP": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#91": [
+  "FASTCALL#MATH_ISNAN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#91": [
+  "FASTCALL1#MATH_ISNAN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#91": [
+  "FASTCALL2#MATH_ISNAN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#91": [
+  "FASTCALL2K#MATH_ISNAN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#91": [
+  "FASTCALL3#MATH_ISNAN": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#92": [
+  "FASTCALL#MATH_ISINF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#92": [
+  "FASTCALL1#MATH_ISINF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#92": [
+  "FASTCALL2#MATH_ISINF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#92": [
+  "FASTCALL2K#MATH_ISINF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#92": [
+  "FASTCALL3#MATH_ISINF": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#93": [
+  "FASTCALL#MATH_ISFINITE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#93": [
+  "FASTCALL1#MATH_ISFINITE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#93": [
+  "FASTCALL2#MATH_ISFINITE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#93": [
+  "FASTCALL2K#MATH_ISFINITE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#93": [
+  "FASTCALL3#MATH_ISFINITE": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#94": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#94": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#94": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#94": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#94": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#95": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#95": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#95": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#95": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#95": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#96": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#96": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#96": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#96": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#96": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#97": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#97": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#97": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#97": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#97": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#98": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#98": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#98": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#98": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#98": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#99": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#99": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#99": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#99": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#99": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#100": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#100": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#100": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#100": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#100": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#101": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#101": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#101": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#101": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#101": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#102": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#102": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#102": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#102": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#102": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#103": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#103": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#103": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#103": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#103": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#104": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#104": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#104": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#104": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#104": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#105": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#105": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#105": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#105": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#105": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#106": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#106": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#106": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#106": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#106": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#107": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#107": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#107": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#107": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#107": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#108": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#108": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#108": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#108": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#108": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#109": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#109": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#109": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#109": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#109": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#110": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#110": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#110": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#110": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#110": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#111": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#111": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#111": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#111": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#111": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#112": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#112": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#112": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#112": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#112": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#113": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#113": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#113": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#113": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#113": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#114": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#114": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#114": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#114": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#114": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#115": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#115": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#115": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#115": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#115": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#116": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#116": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#116": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#116": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#116": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#117": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#117": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#117": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#117": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#117": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#118": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#118": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#118": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#118": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#118": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#119": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#119": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#119": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#119": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#119": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#120": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#120": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#120": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#120": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#120": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#121": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#121": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#121": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#121": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#121": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#122": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#122": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#122": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#122": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#122": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#123": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#123": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#123": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#123": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#123": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#124": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#124": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#124": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#124": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#124": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#125": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#125": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#125": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#125": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#125": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#126": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#126": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#126": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#126": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#126": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#127": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#127": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#127": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#127": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#127": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#128": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#128": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#128": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#128": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#128": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#129": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#129": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#129": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#129": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#129": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#130": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#130": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#130": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#130": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#130": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#131": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#131": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#131": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#131": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#131": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#132": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL1#132": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2#132": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL2K#132": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL3#132": [
-   8.044,
-   8.044,
-   0.0
-  ],
-  "FASTCALL#133": [
+  "FASTCALL#TABLE_CREATE": [
    6.982,
    6.982,
    0.0
   ],
-  "FASTCALL1#133": [
+  "FASTCALL1#TABLE_CREATE": [
    6.982,
    6.982,
    0.0
   ],
-  "FASTCALL2#133": [
+  "FASTCALL2#TABLE_CREATE": [
    6.982,
    6.982,
    0.0
   ],
-  "FASTCALL2K#133": [
+  "FASTCALL2K#TABLE_CREATE": [
    6.982,
    6.982,
    0.0
   ],
-  "FASTCALL3#133": [
+  "FASTCALL3#TABLE_CREATE": [
    6.982,
    6.982,
    0.0
   ],
-  "FASTCALL#134": [
+  "FASTCALL#TABLE_CLEAR": [
    6.429,
    6.429,
    0.0
   ],
-  "FASTCALL1#134": [
+  "FASTCALL1#TABLE_CLEAR": [
    6.429,
    6.429,
    0.0
   ],
-  "FASTCALL2#134": [
+  "FASTCALL2#TABLE_CLEAR": [
    6.429,
    6.429,
    0.0
   ],
-  "FASTCALL2K#134": [
+  "FASTCALL2K#TABLE_CLEAR": [
    6.429,
    6.429,
    0.0
   ],
-  "FASTCALL3#134": [
+  "FASTCALL3#TABLE_CLEAR": [
    6.429,
    6.429,
    0.0
   ],
-  "FASTCALL#135": [
+  "FASTCALL#BUFFER_READVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#135": [
+  "FASTCALL1#BUFFER_READVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#135": [
+  "FASTCALL2#BUFFER_READVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#135": [
+  "FASTCALL2K#BUFFER_READVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#135": [
+  "FASTCALL3#BUFFER_READVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#136": [
+  "FASTCALL#BUFFER_READVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#136": [
+  "FASTCALL1#BUFFER_READVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#136": [
+  "FASTCALL2#BUFFER_READVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#136": [
+  "FASTCALL2K#BUFFER_READVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#136": [
+  "FASTCALL3#BUFFER_READVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#137": [
+  "FASTCALL#BUFFER_READVECTORF32X4": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#137": [
+  "FASTCALL1#BUFFER_READVECTORF32X4": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#137": [
+  "FASTCALL2#BUFFER_READVECTORF32X4": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#137": [
+  "FASTCALL2K#BUFFER_READVECTORF32X4": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#137": [
+  "FASTCALL3#BUFFER_READVECTORF32X4": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#138": [
+  "FASTCALL#BUFFER_WRITEVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#138": [
+  "FASTCALL1#BUFFER_WRITEVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#138": [
+  "FASTCALL2#BUFFER_WRITEVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#138": [
+  "FASTCALL2K#BUFFER_WRITEVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#138": [
+  "FASTCALL3#BUFFER_WRITEVECTORF32X2": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#139": [
+  "FASTCALL#BUFFER_WRITEVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#139": [
+  "FASTCALL1#BUFFER_WRITEVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#139": [
+  "FASTCALL2#BUFFER_WRITEVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#139": [
+  "FASTCALL2K#BUFFER_WRITEVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#139": [
+  "FASTCALL3#BUFFER_WRITEVECTORF32X3": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL#140": [
+  "FASTCALL#BUFFER_WRITEVECTORF32X4": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL1#140": [
+  "FASTCALL1#BUFFER_WRITEVECTORF32X4": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2#140": [
+  "FASTCALL2#BUFFER_WRITEVECTORF32X4": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL2K#140": [
+  "FASTCALL2K#BUFFER_WRITEVECTORF32X4": [
    8.044,
    8.044,
    0.0
   ],
-  "FASTCALL3#140": [
+  "FASTCALL3#BUFFER_WRITEVECTORF32X4": [
    8.044,
    8.044,
    0.0

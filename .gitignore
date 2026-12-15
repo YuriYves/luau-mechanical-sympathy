@@ -1,5 +1,7 @@
 # Private research and notes, kept out of the public repository
 research/
+research_notes/
+reports/
 luau_bytecode_cost_context.md
 
 # lms build output, including the --sync cache (solutions-remote)

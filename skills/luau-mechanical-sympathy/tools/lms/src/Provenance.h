@@ -26,7 +26,7 @@ namespace lms {
   inline constexpr const char *kLmsVersion = LMS_VERSION;
   inline constexpr const char *kLuauTag = LMS_LUAU_TAG;
   /// The newest model.json layout this build reads.
-  inline constexpr int kModelSchemaVersion = 1;
+  inline constexpr int kModelSchemaVersion = 2;
 
   /// Compares dotted versions ("0.750", "1.0.0") part by part: negative, zero or positive.
   int compareVersions(std::string_view A, std::string_view B);

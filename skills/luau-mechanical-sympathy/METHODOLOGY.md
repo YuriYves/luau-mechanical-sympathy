@@ -22,7 +22,7 @@ So a number here is a good estimate of the Lua-side cost on a desktop CPU, and a
 
 [costs.md](references/costs.md) was measured one instruction at a time. Each snippet was repeated many times inside a loop, the cost of the empty loop was subtracted, and the minimum of 15 trials was kept. The bytecode of every snippet was checked with the compiler, and every input was reassigned before the loop so the compiler could not fold it into a constant. Repeating the whole table gave a median difference of 1.3%. Measured again under Luau 0.750, the median instruction moved by 0.2%; the rows that did move (`CONCAT`, `GETIMPORT`, `ADDK`, generalized iteration over a hash part) were regenerated from the new runs. The Roblox API rows were measured the same way on detached Instances.
 
-The table is generated from the measurements by a script, never edited by hand, so a number in it always matches a measurement.
+The table is generated from the measurements by a script, never edited by hand, so a number in it always matches a measurement. The scripts, the raw Studio results and the steps to recalibrate are in [tools/calibration](tools/calibration/README.md).
 
 ## The model behind lms
 

@@ -177,7 +177,9 @@ namespace lms {
       Step S;
       S.instr = &I;
       S.base = opName(I.op);
-      S.key = S.base + "#" + std::to_string(I.a);
+      // Builtins are priced by name, so a Luau release that renumbers them keeps their costs.
+      const char *Builtin = builtinName(I.a);
+      S.key = S.base + "#" + (Builtin ? std::string(Builtin) : std::to_string(I.a));
       switch (I.op) {
       case LOP_FASTCALL1: case LOP_FASTCALL2K:
         S.sources = {I.b};

@@ -1,0 +1,1091 @@
+{
+ "LOADNIL": {
+  "comp": {
+   "LOADNIL": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "LOADB": {
+  "comp": {
+   "LOADB": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "LOADN": {
+  "comp": {
+   "LOADN": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "LOADK num": {
+  "comp": {
+   "LOADK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "LOADK str": {
+  "comp": {
+   "LOADK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MOVE": {
+  "comp": {
+   "MOVE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MOVE chain": {
+  "comp": {
+   "MOVE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETUPVAL": {
+  "comp": {
+   "GETUPVAL": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SETUPVAL": {
+  "comp": {
+   "SETUPVAL": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETIMPORT": {
+  "comp": {
+   "GETIMPORT": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETIMPORT math.pi": {
+  "comp": {
+   "GETIMPORT": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETGLOBAL": {
+  "comp": {
+   "GETGLOBAL": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SETGLOBAL": {
+  "comp": {
+   "SETGLOBAL": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETTABLEN": {
+  "comp": {
+   "GETTABLEN": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SETTABLEN": {
+  "comp": {
+   "SETTABLEN": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETTABLEKS": {
+  "comp": {
+   "GETTABLEKS": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SETTABLEKS": {
+  "comp": {
+   "SETTABLEKS": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETTABLEKS miss": {
+  "comp": {
+   "GETTABLEKS": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETTABLEKS __index tbl": {
+  "comp": {
+   "GETTABLEKS": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETTABLE num": {
+  "comp": {
+   "GETTABLE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SETTABLE num": {
+  "comp": {
+   "SETTABLE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETTABLE str": {
+  "comp": {
+   "GETTABLE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SETTABLE str": {
+  "comp": {
+   "SETTABLE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "LENGTH table": {
+  "comp": {
+   "LENGTH": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "LENGTH string": {
+  "comp": {
+   "LENGTH": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "NEWTABLE {}": {
+  "comp": {
+   "NEWTABLE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 48.0
+ },
+ "DUPTABLE {x=1,y=2}": {
+  "comp": {
+   "DUPTABLE": 1.0,
+   "MOVE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 112.0
+ },
+ "DUPTABLE {x=a}": {
+  "comp": {
+   "SETTABLEKS": 1.0,
+   "DUPTABLE": 1.0,
+   "MOVE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 80.0
+ },
+ "SETLIST {a,b,c,d}": {
+  "comp": {
+   "NEWTABLE": 1.0,
+   "SETLIST": 1.0,
+   "MOVE": 5.0
+  },
+  "mispredict": 0.0,
+  "alloc": 112.0
+ },
+ "DUPCLOSURE": {
+  "comp": {
+   "DUPCLOSURE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "NEWCLOSURE+CAPTURE ref": {
+  "comp": {
+   "NEWCLOSURE": 1.0,
+   "MOVE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 48.0
+ },
+ "ADD": {
+  "comp": {
+   "ADD": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "ADDK": {
+  "comp": {
+   "ADDK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "ADD chain": {
+  "comp": {
+   "ADD": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SUB": {
+  "comp": {
+   "SUB": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SUBK": {
+  "comp": {
+   "SUBK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SUB chain": {
+  "comp": {
+   "SUB": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MUL": {
+  "comp": {
+   "MUL": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MULK": {
+  "comp": {
+   "MULK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MUL chain": {
+  "comp": {
+   "MUL": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "DIV": {
+  "comp": {
+   "DIV": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "DIVK": {
+  "comp": {
+   "DIVK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "DIV chain": {
+  "comp": {
+   "DIV": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MOD": {
+  "comp": {
+   "MOD": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MODK": {
+  "comp": {
+   "MODK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MOD chain": {
+  "comp": {
+   "MOD": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "IDIV": {
+  "comp": {
+   "IDIV": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "IDIVK": {
+  "comp": {
+   "IDIVK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "IDIV chain": {
+  "comp": {
+   "IDIV": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "POW": {
+  "comp": {
+   "POW": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "POWK": {
+  "comp": {
+   "POWK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "POW chain": {
+  "comp": {
+   "POW": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "POWK ^2": {
+  "comp": {
+   "POWK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "POWK ^0.5": {
+  "comp": {
+   "POWK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "SUBRK": {
+  "comp": {
+   "SUBRK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "DIVRK": {
+  "comp": {
+   "DIVRK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MINUS": {
+  "comp": {
+   "MINUS": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "NOT": {
+  "comp": {
+   "NOT": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "AND": {
+  "comp": {
+   "AND": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "OR": {
+  "comp": {
+   "OR": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "ANDK": {
+  "comp": {
+   "ANDK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "ORK": {
+  "comp": {
+   "ORK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "CONCAT 2": {
+  "comp": {
+   "CONCAT": 2.0,
+   "MOVE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "CONCAT 3": {
+  "comp": {
+   "CONCAT": 1.0,
+   "MOVE": 3.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "ADD vector": {
+  "comp": {
+   "ADD": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MUL vector*num": {
+  "comp": {
+   "MUL": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "GETTABLEKS vector .X": {
+  "comp": {
+   "GETTABLEKS": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "Vector3.new": {
+  "comp": {
+   "FASTCALL3": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPIFNOT fall": {
+  "comp": {
+   "LOADN": 2.0,
+   "JUMPIFNOT": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPIFNOT taken": {
+  "comp": {
+   "JUMPIFNOT": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPIF fall": {
+  "comp": {
+   "JUMPIF": 2.0,
+   "LOADN": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPIF taken": {
+  "comp": {
+   "JUMPIF": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPIFNOTLT fall": {
+  "comp": {
+   "JUMPIFNOTLT": 2.0,
+   "LOADN": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPIFNOTLT taken": {
+  "comp": {
+   "JUMPIFNOTLT": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPIFNOTLE fall": {
+  "comp": {
+   "JUMPIFNOTLE": 2.0,
+   "LOADN": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPIFNOTEQ fall": {
+  "comp": {
+   "JUMPIFNOTEQ": 2.0,
+   "LOADN": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPIFNOTEQ taken": {
+  "comp": {
+   "JUMPIFNOTEQ": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPXEQKN": {
+  "comp": {
+   "JUMPXEQKN": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPXEQKS": {
+  "comp": {
+   "JUMPXEQKS": 2.0,
+   "LOADN": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPXEQKNIL": {
+  "comp": {
+   "JUMPXEQKNIL": 2.0,
+   "LOADN": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMPXEQKB": {
+  "comp": {
+   "JUMPXEQKB": 2.0,
+   "LOADN": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "JUMP (if/else)": {
+  "comp": {
+   "JUMP": 2.0,
+   "LOADN": 2.0,
+   "JUMPIFNOT": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "inner for 1,2 (empty)": {
+  "comp": {
+   "FORNLOOP": 2.0,
+   "FORNPREP": 1.0,
+   "LOADN": 3.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "inner for 1,4 (empty)": {
+  "comp": {
+   "FORNLOOP": 4.0,
+   "FORNPREP": 1.0,
+   "LOADN": 3.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "while j<2 (JUMPBACK)": {
+  "comp": {
+   "JUMPBACK": 2.0,
+   "JUMPIFNOTLT": 3.0,
+   "ADDK": 2.0,
+   "LOADN": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "for in t4 (generalized)": {
+  "comp": {
+   "FORGPREP": 1.0,
+   "LOADNIL": 2.0,
+   "FORGLOOP": 5.0,
+   "MOVE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "for in ipairs(t4)": {
+  "comp": {
+   "FORGPREP_INEXT": 1.0,
+   "FORGLOOP": 5.0,
+   "CALLFB": 1.0,
+   "MOVE": 1.0,
+   "GETIMPORT": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "for in pairs(t4)": {
+  "comp": {
+   "FORGPREP_NEXT": 1.0,
+   "FORGLOOP": 5.0,
+   "CALLFB": 1.0,
+   "MOVE": 1.0,
+   "GETIMPORT": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "CALL f0()": {
+  "comp": {
+   "RETURN": 2.0,
+   "GETUPVAL": 2.0,
+   "CALLFB": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "CALL f1(a)": {
+  "comp": {
+   "RETURN": 2.0,
+   "GETUPVAL": 2.0,
+   "CALLFB": 2.0,
+   "MOVE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "CALL f2(a,b) 2 ret": {
+  "comp": {
+   "RETURN": 1.0,
+   "GETUPVAL": 1.0,
+   "CALLFB": 1.0,
+   "MOVE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "CALL f3(a,b,c)": {
+  "comp": {
+   "RETURN": 1.0,
+   "GETUPVAL": 1.0,
+   "CALLFB": 1.0,
+   "MOVE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "CALL vararg fv(a)": {
+  "comp": {
+   "RETURN": 1.0,
+   "GETUPVAL": 1.0,
+   "GETVARARGS": 1.0,
+   "CALLFB": 1.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "CALL vararg fvn(a,b)": {
+  "comp": {
+   "RETURN": 1.0,
+   "GETUPVAL": 1.0,
+   "GETVARARGS": 1.0,
+   "CALLFB": 1.0,
+   "MOVE": 3.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "NAMECALL obj:m()": {
+  "comp": {
+   "NAMECALL": 1.0,
+   "RETURN": 1.0,
+   "GETTABLEKS": 1.0,
+   "GETUPVAL": 1.0,
+   "CALLFB": 1.0,
+   "MOVE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "NAMECALL inst:m() __index": {
+  "comp": {
+   "NAMECALL": 1.0,
+   "RETURN": 1.0,
+   "GETTABLEKS": 1.0,
+   "CALLFB": 1.0,
+   "MOVE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "C call next(e)": {
+  "comp": {
+   "CALLFB": 2.0,
+   "MOVE": 4.0,
+   "GETIMPORT": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "C call select('#',a,b)": {
+  "comp": {
+   "CALLFB": 1.0,
+   "LOADK": 1.0,
+   "MOVE": 3.0,
+   "GETIMPORT": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "pcall(f0)": {
+  "comp": {
+   "RETURN": 1.0,
+   "GETUPVAL": 1.0,
+   "FASTPCALL": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL1 math.abs": {
+  "comp": {
+   "FASTCALL1": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL1 math.floor": {
+  "comp": {
+   "FASTCALL1": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL1 math.sqrt": {
+  "comp": {
+   "FASTCALL1": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL2 math.max": {
+  "comp": {
+   "FASTCALL2": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL2K math.max(a,1)": {
+  "comp": {
+   "FASTCALL2K": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL3 math.clamp": {
+  "comp": {
+   "FASTCALL3": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL1 type": {
+  "comp": {
+   "FASTCALL1": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL1 typeof": {
+  "comp": {
+   "FASTCALL1": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL2 rawget": {
+  "comp": {
+   "FASTCALL2": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL2 bit32.band": {
+  "comp": {
+   "FASTCALL2": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL1 math.sin": {
+  "comp": {
+   "FASTCALL1": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL2 string.byte": {
+  "comp": {
+   "FASTCALL2K": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL1 string.len": {
+  "comp": {
+   "FASTCALL1": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "FASTCALL1 table.create": {
+  "comp": {
+   "FASTCALL1": 1.0,
+   "MOVE": 1.0,
+   "LOADN": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 112.0
+ },
+ "FASTCALL1 table.clear": {
+  "comp": {
+   "FASTCALL1": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "vector.dot": {
+  "comp": {
+   "FASTCALL2": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "vector.magnitude": {
+  "comp": {
+   "FASTCALL1": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "v.Magnitude (property)": {
+  "comp": {
+   "GETTABLEKS": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0,
+  "manual": true
+ },
+ "v:Dot(w) (method)": {
+  "comp": {
+   "MOVE": 2.0,
+   "NAMECALL": 2.0,
+   "CALL": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0,
+  "manual": true
+ },
+ "for in t (generalized, 10)": {
+  "comp": {
+   "FORGPREP": 1.0,
+   "LOADNIL": 2.0,
+   "FORGLOOP": 11.0,
+   "MOVE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "for in ipairs(t) (8)": {
+  "comp": {
+   "FORGPREP_INEXT": 1.0,
+   "FORGLOOP": 9.0,
+   "CALLFB": 1.0,
+   "MOVE": 1.0,
+   "GETIMPORT": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "for in pairs(t) (10)": {
+  "comp": {
+   "FORGPREP_NEXT": 1.0,
+   "FORGLOOP": 11.0,
+   "CALLFB": 1.0,
+   "MOVE": 1.0,
+   "GETIMPORT": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "for in e (generalized, empty)": {
+  "comp": {
+   "FORGPREP": 1.0,
+   "LOADNIL": 2.0,
+   "FORGLOOP": 1.0,
+   "MOVE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "inner for 1,8 (empty)": {
+  "comp": {
+   "FORNLOOP": 8.0,
+   "FORNPREP": 1.0,
+   "LOADN": 3.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "s:len() NAMECALL string": {
+  "comp": {
+   "NAMECALL": 2.0,
+   "CALLFB": 2.0,
+   "MOVE": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "s:byte(1) NAMECALL string": {
+  "comp": {
+   "NAMECALL": 2.0,
+   "CALLFB": 2.0,
+   "MOVE": 2.0,
+   "LOADN": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "string.sub(s,1,2)": {
+  "comp": {
+   "FASTCALL3": 2.0,
+   "MOVE": 2.0,
+   "LOADN": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "x = a == b (bool value)": {
+  "comp": {
+   "LOADB": 2.0,
+   "JUMPIFEQ": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "x = a < b (bool value)": {
+  "comp": {
+   "JUMPIFLT": 2.0,
+   "LOADB": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "t4[#t4] last elem": {
+  "comp": {
+   "GETTABLE": 2.0,
+   "LENGTH": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "tostring(a) number": {
+  "comp": {
+   "FASTCALL1": 1.0,
+   "MOVE": 1.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "x = if bt then a else b": {
+  "comp": {
+   "MOVE": 2.0,
+   "JUMP": 1.0,
+   "JUMPIFNOT": 2.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "local multiple assign": {
+  "comp": {
+   "MOVE": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "swap": {
+  "comp": {
+   "MOVE": 3.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "POWK ^1.7": {
+  "comp": {
+   "POWK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "POWK ^4": {
+  "comp": {
+   "POWK": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "POW int exp var": {
+  "comp": {
+   "POW": 4.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "CONCAT 2 long": {
+  "comp": {
+   "CONCAT": 1.0,
+   "MOVE": 14.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ },
+ "MOVE indep 8": {
+  "comp": {
+   "MOVE": 8.0
+  },
+  "mispredict": 0.0,
+  "alloc": 0.0
+ }
+}

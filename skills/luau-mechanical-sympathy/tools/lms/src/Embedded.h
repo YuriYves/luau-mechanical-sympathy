@@ -9,6 +9,9 @@ namespace lms {
     /// data/model.json: the calibrated cost model.
     std::string_view embeddedModel();
 
+    /// data/flags.json: the Luau flags as Roblox Studio sets them.
+    std::string_view embeddedFlags();
+
     /// mock/roblox_mock.luau: the Roblox API mock.
     std::string_view embeddedMock();
 } // namespace lms

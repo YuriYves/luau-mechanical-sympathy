@@ -3,48 +3,29 @@
 //===----------------------------------------------------------------------===//
 // Luau ships new compiler and VM behaviour behind flags that are off by default in the open-source build.
 // Roblox turns some of them on, and they change the bytecode (table.create and table.clear become builtins, required functions are not inlined, @noinline exists).
-// lms turns on the same set so it compiles and runs code the way Studio does.
-// The list was read in Roblox Studio 0.750 with settings():GetFFlag(Name) for every Luau flag in the 0.750 sources. Update it with the Luau version.
+// lms sets every Luau flag it is built with to the value in data/flags.json, so it compiles and runs code the way Studio does.
+// `lms flags --update` regenerates that file from Roblox's public client settings and, when given one, a dump read inside Studio; the Studio dump wins.
 //===----------------------------------------------------------------------===//
 
 #pragma once
 
-#include "Luau/Common.h"
-
-#include <cstring>
+#include <string>
 
 namespace lms {
-  /// The Luau release whose Studio flag values the list below was read for.
-  inline constexpr const char *kStudioFlagsLuauTag = "0.750";
-
-  inline constexpr const char *kStudioFlags[] = {
-      "LuauBufferCage",
-      "LuauCompileConstantModelIife",
-      "LuauCompileConstantRecordFix",
-      "LuauCompileRequireNoInline",
-      "LuauCompileTableBuiltinsCreateClear",
-      "LuauCompileTableFoldConditionLocals",
-      "LuauCoroWrapFinalizeClear",
-      "LuauExperimentalIfLocalSyntax",
-      "LuauExperimentalWhileLocalSyntax",
-      "LuauExportValueSyntax",
-      "LuauGcHeapShrinkFix",
-      "LuauInlinerNamecallSelfFromMove",
-      "LuauIsYieldableSimplify",
-      "LuauNoInline",
-      "LuauOptimizeExportTable",
-      "LuauOptimizeStringGsub",
-      "LuauOptimizeStringSplit",
-      "LuauRuntimeFeedback",
-      "LuauSaltedInterningTable",
-      "LuauSkipDebugLocked",
+  /// The "meta" block of flags.json: where the values were read.
+  struct FlagsMeta {
+    std::string luauTag;
+    std::string studioVersion;
+    std::string studioRead;
+    std::string endpointRead;
   };
 
-  /// Turns on the Luau flags Roblox Studio turns on. Call before compiling anything.
-  inline void applyStudioFlags() {
-    for (Luau::FValue<bool> *Flag = Luau::FValue<bool>::list; Flag; Flag = Flag->next)
-      for (const char *Name : kStudioFlags)
-        if (std::strcmp(Flag->name, Name) == 0)
-          Flag->value = true;
-  }
+  /// Sets the Luau flags lms is built with to the values in the embedded flags.json. Call before compiling anything.
+  void applyStudioFlags();
+
+  /// The meta block of the flags applied by applyStudioFlags().
+  const FlagsMeta &studioFlagsMeta();
+
+  /// `lms flags`: list the flags, print the Studio script, or regenerate flags.json.
+  int runFlags(int Argc, char **Argv);
 } // namespace lms

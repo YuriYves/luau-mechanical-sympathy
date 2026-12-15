@@ -19,6 +19,7 @@ Copy `skills/luau-mechanical-sympathy` into your agent's skills folder. The firs
 | `solutions/` | Tested modules for common problems, each with when to use it, when not to, and what it costs |
 | `tools/lms` | The cost predictor (C++, embeds Luau 0.750 and a Roblox mock) |
 | `tools/Bench.luau` | A benchmark module for Studio |
+| `tools/calibration` | The scripts and Studio measurements behind the cost model, and how to recalibrate it |
 
 ## Usage
 `lms` runs a Luau file in an instrumented Luau VM and predicts its cost in Roblox, in *VM cycles* (we measure 1 cycle as the cost of `LOADNIL`, about 1.25 ns on the calibration machine). `lms score FILE --per N` gives the cost per call and its share of a frame. `lms compare A B` says whether one version is significantly faster, with a confidence. `Bench.luau` does the same comparison by timing the real code inside Roblox Studio.

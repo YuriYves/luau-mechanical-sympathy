@@ -33,7 +33,11 @@ namespace lms {
     std::vector<Instr> code;
   };
 
+  /// The opcode's name, from the Luau version lms is built with.
   const char *opName(LuauOpcode Op);
+
+  /// The name of builtin function \p Id ("MATH_ABS"), from the Luau version lms is built with, or nullptr for an unused id.
+  const char *builtinName(int Id);
 
   /// The opcode the cost model uses: CALLFB executes as CALL.
   LuauOpcode modelOp(LuauOpcode Op);

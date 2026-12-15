@@ -10,6 +10,7 @@ lms bytecode FILE      bytecode per source line with execution counts
 lms remarks FILE       the source with the compiler's notes: inlined calls, unrolled loops, builtins
 lms trace FILE         per-instruction execution facts as JSON
 lms solutions ...      the skill's catalog of tested solutions (see below)
+lms flags              the Luau flags lms sets, with where each value was read
 lms --version          lms, the Luau it runs, and the Luau the model was calibrated on
 ```
 Useful options:
@@ -61,6 +62,14 @@ Setup code is priced too. Keep it small next to the workload, or run the workloa
 - API members that were never measured get an average price. Physics, replication, rendering and property-changed events are not simulated.
 - `SharedTable` runs as a plain table, so its real cost (11x a plain table per read, 27x per write) is not in the model. `Random` methods are priced as generic engine calls.
 - Allocation and GC cost carry about ±30% error for short-lived garbage. The collector's real cost also grows with the amount of live data it traces, which a small test file does not have.
+
+### Keeping lms current
+
+Opcode and builtin names come from the Luau checkout at build time, so a new Luau release builds without code changes. Builtins are priced by name, so renumbering them keeps their costs; opcodes the model has never seen get a generic cost.
+
+The Luau flags live in `data/flags.json`. `update_flags.sh` regenerates it from Roblox's public client settings and rebuilds lms. That endpoint only lists the flags Roblox overrides, and it has disagreed with Studio (it reported `LuauOptimizeExportTable` off while Studio had it on), so values read inside Studio win: `lms flags --studio-script` prints a one-line snippet for the command bar, and `./update_flags.sh dump.json` merges its output. A value read in Studio is kept until a newer dump replaces it.
+
+Recalibrating the costs themselves needs Studio; `tools/calibration/README.md` has the steps.
 
 ## Solutions
 

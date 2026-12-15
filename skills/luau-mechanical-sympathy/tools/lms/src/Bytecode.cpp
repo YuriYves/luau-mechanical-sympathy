@@ -4,34 +4,25 @@
 
 #include "Bytecode.h"
 
+#include "Luau/BytecodeDump.h"
 #include "Luau/BytecodeUtils.h"
 
 #include "ldebug.h"
 #include "lobject.h"
 
 namespace lms {
-  namespace {
-    constexpr const char *kOpNames[] = {
-        "NOP",         "BREAK",       "LOADNIL",    "LOADB",       "LOADN",          "LOADK",       "MOVE",
-        "GETGLOBAL",   "SETGLOBAL",   "GETUPVAL",   "SETUPVAL",    "CLOSEUPVALS",    "GETIMPORT",   "GETTABLE",
-        "SETTABLE",    "GETTABLEKS",  "SETTABLEKS", "GETTABLEN",   "SETTABLEN",      "NEWCLOSURE",  "NAMECALL",
-        "CALL",        "RETURN",      "JUMP",       "JUMPBACK",    "JUMPIF",         "JUMPIFNOT",   "JUMPIFEQ",
-        "JUMPIFLE",    "JUMPIFLT",    "JUMPIFNOTEQ", "JUMPIFNOTLE", "JUMPIFNOTLT",   "ADD",         "SUB",
-        "MUL",         "DIV",         "MOD",        "POW",         "ADDK",           "SUBK",        "MULK",
-        "DIVK",        "MODK",        "POWK",       "AND",         "OR",             "ANDK",        "ORK",
-        "CONCAT",      "NOT",         "MINUS",      "LENGTH",      "NEWTABLE",       "DUPTABLE",    "SETLIST",
-        "FORNPREP",    "FORNLOOP",    "FORGLOOP",   "FORGPREP_INEXT", "FASTCALL3",   "FORGPREP_NEXT", "NATIVECALL",
-        "GETVARARGS",  "DUPCLOSURE",  "PREPVARARGS", "LOADKX",     "JUMPX",          "FASTCALL",    "COVERAGE",
-        "CAPTURE",     "SUBRK",       "DIVRK",      "FASTCALL1",   "FASTCALL2",      "FASTCALL2K",  "FORGPREP",
-        "JUMPXEQKNIL", "JUMPXEQKB",   "JUMPXEQKN",  "JUMPXEQKS",   "IDIV",           "IDIVK",       "GETUDATAKS",
-        "SETUDATAKS",  "NAMECALLUDATA", "NEWCLASSMEMBER", "CALLFB", "CMPPROTO",     "FASTPCALL",   "NEWCLASS",
-        "CONSTRUCT",   "FINCONSTRUCT", "GETPRIVATEFIELD", "SETPRIVATEFIELD"};
-
-    constexpr size_t kOpNameCount = sizeof(kOpNames) / sizeof(kOpNames[0]);
-    static_assert(kOpNameCount == LOP__COUNT, "opcode names out of step with the Luau version");
-  } // namespace
-
-  const char *opName(LuauOpcode Op) { return size_t(Op) < kOpNameCount ? kOpNames[Op] : "?"; }
+  const char *opName(LuauOpcode Op) {
+    // Luau's own names, so new opcodes need no change here. Its table leaves out the two opcodes that never
+    // reach the dump (NOP, NATIVECALL).
+    switch (Op) {
+    case LOP_NOP:
+      return "NOP";
+    case LOP_NATIVECALL:
+      return "NATIVECALL";
+    default:
+      return int(Op) >= 0 && int(Op) < LOP__COUNT ? Luau::Bytecode::getLuauOpcodeName(Op) : "?";
+    }
+  }
 
   LuauOpcode modelOp(LuauOpcode Op) { return Op == LOP_CALLFB ? LOP_CALL : Op; }
   bool isBuiltinFastCall(LuauOpcode Op) {

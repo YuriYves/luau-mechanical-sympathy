@@ -56,6 +56,9 @@ namespace lms {
       Out.push_back("the model has no provenance (no \"meta\" block): its Luau version is unknown");
       return Out;
     }
+    if (M.meta.schemaVersion < kModelSchemaVersion)
+      Out.push_back("the model has an older layout (schema " + std::to_string(M.meta.schemaVersion) +
+                    "): builtins it prices by number fall back to a generic cost");
     if (M.meta.luauTag != kLuauTag) {
       int Behind = tagsBehind(M);
       std::string Distance = Behind > 0   ? " (" + std::to_string(Behind) + " releases behind)"
@@ -64,8 +67,8 @@ namespace lms {
       Out.push_back("the model was calibrated on Luau " + orUnknown(M.meta.luauTag) + " and lms runs Luau " +
                     kLuauTag + Distance + ": compare files with it, but treat absolute times as approximate");
     }
-    if (std::string(kStudioFlagsLuauTag) != kLuauTag)
-      Out.push_back(std::string("the Roblox Studio flag list was read for Luau ") + kStudioFlagsLuauTag +
+    if (studioFlagsMeta().luauTag != kLuauTag)
+      Out.push_back(std::string("the Roblox Studio flag list was read for Luau ") + studioFlagsMeta().luauTag.c_str() +
                     " and lms runs Luau " + kLuauTag + ": bytecode may differ from what Studio compiles");
     if (M.meta.status != "calibrated")
       Out.push_back("the model is marked \"" + orUnknown(M.meta.status) +
@@ -77,7 +80,7 @@ namespace lms {
     json::Value Out = json::Value::makeObject();
     Out.set("lms", json::Value::makeString(kLmsVersion));
     Out.set("luau", json::Value::makeString(kLuauTag));
-    Out.set("studio_flags_luau", json::Value::makeString(kStudioFlagsLuauTag));
+    Out.set("studio_flags_luau", json::Value::makeString(studioFlagsMeta().luauTag.c_str()));
     json::Value &Meta = Out.set("model", json::Value::makeObject());
     Meta.set("schema_version", json::Value::makeNumber(M.meta.schemaVersion));
     Meta.set("luau_tag", json::Value::makeString(M.meta.luauTag));
@@ -100,7 +103,7 @@ namespace lms {
   void printVersion(const Model &M) {
     std::printf("lms %s\n", kLmsVersion);
     std::printf("Luau %s, with the flags Roblox Studio turns on (list read for Luau %s)\n", kLuauTag,
-                kStudioFlagsLuauTag);
+                studioFlagsMeta().luauTag.c_str());
     if (M.meta.schemaVersion == 0)
       std::printf("model: no provenance\n");
     else

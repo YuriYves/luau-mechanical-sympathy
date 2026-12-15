@@ -1,0 +1,30 @@
+# Calibration
+
+The scripts that turn Roblox Studio measurements into `lms/data/model.json` and `references/costs.md`, and check `lms` against code timed in Studio. They are for maintaining the skill; using it needs none of this.
+
+They need Python 3 with NumPy, and a built `lms` (`../lms/build.sh`), which they use to trace what each test executes and to score the validation suites.
+
+## A new Luau release
+
+Most releases need no recalibration. `lms` takes opcode and builtin names from the Luau it is built with, and `../lms/update_flags.sh` refreshes the Studio flags. After moving `LUAU_TAG` in `../lms/build.sh` and rebuilding, run `python validate.py`. If the orderings hold, mark the model provisional (`python model.py --status provisional`) and keep going. Recalibrate when they do not, when a new opcode shows up in real code, or when the release notes change how the VM runs something.
+
+## Recalibrating
+
+Measure in a blank place, never in one other people are editing. Everything below runs from the command bar and only computes.
+
+1. `python suite.py export` writes `studio/opcode_tests.luau`. In Studio, install `studio/harness.luau` as `_G.LMS2`, load the tests into it, and run them in slices (`_G.LMS2.run(1, 15)`, then 16 to 30, and so on). Save every slice's output, one line each, to `data/studio_opcodes.txt`.
+2. `python suite.py comp` traces each test with `lms` to get the opcodes it executes. Results are cached in `data/opcode_comp.json`; `--fresh` recomputes them after a Luau update.
+3. `python suite.py solve` fits a cost per opcode and writes `data/opcode_costs.json`. Check the residuals it prints: a test off by more than 5% usually means a composition changed.
+4. `python cases.py studio real` and `python cases.py studio roblox` write two scripts that time the validation suites. Run each in Studio a few times and append the output lines to `data/studio_realcases.txt` (as `O2med:`) and `data/studio_robloxcases.txt` (as `O2p1:`, `O2p2:` and so on).
+5. Update `META` in `model.py` (Luau tag, Studio version, date), then `python model.py` and rebuild `lms`.
+6. `python validate.py --calibrate` compares `lms` with the suites and recalibrates the verdict of `lms compare`. Then `python model.py` again and rebuild.
+7. `python costs.py` regenerates `references/costs.md`.
+
+## What is fixed
+
+Some inputs are not remeasured on each pass:
+- `data/simulator.json`: the simulator's issue costs, latencies and window, fitted once on 458 random instruction sequences and 73 structured tests (Luau 0.743). `model.py` rescales the newer opcode costs to it. Refitting needs a simulator of its own and thousands of Studio timings; it has not been needed between releases.
+- `data/studio_api.txt`: Roblox API costs, measured on detached Instances with the same harness.
+- The allocation, misprediction and subnormal costs at the top of `model.py`'s second half, measured with `Bench`.
+
+`model.py` also holds the judgement calls behind some rows. A Lua call costs 13 ns unrolled and 19 ns inside a real loop; generalized iteration looks slow with an empty body and fast in real loops; allocation is charged apart from the instruction that allocates. Each has a comment with the measurement behind it.

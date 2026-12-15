@@ -1,0 +1,134 @@
+{
+ "meta": {
+  "luau_tag": "0.750",
+  "studio_version": "0.750.0.7502041",
+  "studio_read": "2026-12-15",
+  "endpoint_read": "2026-12-15"
+ },
+ "flags": {
+  "DebugLuauReportReturnTypeVariadicWithTypeSuffix": {
+   "value": true,
+   "source": "studio"
+  },
+  "DebugLuauUserDefinedClasses": {
+   "value": false,
+   "source": "studio"
+  },
+  "DebugLuauUserDefinedClassesRuntime": {
+   "value": false,
+   "source": "studio"
+  },
+  "FixMathNoisePrecision": {
+   "value": false,
+   "source": "studio"
+  },
+  "LuauBufferCage": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauBufferVectorFastcalls": {
+   "value": false,
+   "source": "studio"
+  },
+  "LuauBufferVectorLibrary": {
+   "value": false,
+   "source": "studio"
+  },
+  "LuauCompileConstantModelIife": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauCompileConstantRecordFix": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauCompileRequireNoInline": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauCompileTableBuiltinsCreateClear": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauCompileTableFoldConditionLocals": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauCoroResumeSpace": {
+   "value": false,
+   "source": "studio"
+  },
+  "LuauCoroWrapFinalizeClear": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauDeclarationFixCrashOnBadUnicode": {
+   "value": false,
+   "source": "studio"
+  },
+  "LuauExperimentalIfLocalSyntax2": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauExperimentalWhileLocalSyntax": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauExportValueSyntax5": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauExportedTypesParticipateInScc3": {
+   "value": false,
+   "source": "studio"
+  },
+  "LuauGcHeapShrinkFix": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauGcTraceUdata5": {
+   "value": false,
+   "source": "studio"
+  },
+  "LuauIsYieldableSimplify": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauNoInline": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauOptimizeExportTable": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauOptimizeStringGsub": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauOptimizeStringSplit": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauRuntimeFeedback2": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauSaltedInterningTable": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauSkipDebugLocked": {
+   "value": true,
+   "source": "studio"
+  },
+  "LuauSolverV2": {
+   "value": false,
+   "source": "studio"
+  },
+  "LuauTypeGroupInTypeArgumentsLocation": {
+   "value": false,
+   "source": "studio"
+  }
+ }
+}

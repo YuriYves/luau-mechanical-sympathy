@@ -37,6 +37,7 @@ namespace {
     bytecode FILE    bytecode per source line with execution counts
     remarks FILE     source with the compiler's remarks: what was inlined, unrolled, made a builtin
     solutions        the skill's catalog of solutions: list, get ID, check (lms solutions help)
+    flags            the Luau flags, set as Roblox Studio sets them (lms flags help)
     --version        lms, the Luau it runs and the Luau the model was calibrated on
 
   options:
@@ -208,6 +209,8 @@ namespace {
 int main(int Argc, char **Argv) {
   try {
     lms::applyStudioFlags();
+    if (Argc >= 2 && std::strcmp(Argv[1], "flags") == 0)
+      return runFlags(Argc, Argv);
     if (Argc >= 2 && std::strcmp(Argv[1], "solutions") == 0)
       return runSolutions(Argc, Argv);
     Options O = parseArguments(Argc, Argv);
