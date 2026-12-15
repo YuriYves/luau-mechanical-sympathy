@@ -3,7 +3,7 @@
 #===-----------------------------------------------------------------------===#
 
 cmake_minimum_required(VERSION 3.16)
-project(lms VERSION 1.1.0 LANGUAGES CXX)
+project(lms VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -71,11 +71,13 @@ add_executable(lms
   src/Json.cpp
   src/Model.cpp
   src/Provenance.cpp
+  src/Remote.cpp
   src/Report.cpp
   src/Runtime.cpp
   src/Score.cpp
   src/Simulator.cpp
   src/Solutions.cpp
+  src/Update.cpp
   src/Verdict.cpp
   "${LMS_EMBEDDED}"
   "${LMS_BUILTINS}")

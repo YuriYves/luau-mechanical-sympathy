@@ -96,8 +96,11 @@ namespace lms {
   }
 
   void printProvenanceWarnings(const Model &M) {
-    for (const std::string &W : provenanceWarnings(M))
+    std::vector<std::string> Warnings = provenanceWarnings(M);
+    for (const std::string &W : Warnings)
       std::fprintf(stderr, "lms: warning: %s\n", W.c_str());
+    if (!Warnings.empty())
+      std::fprintf(stderr, "lms: `lms update --check` shows whether GitHub has a newer model\n");
   }
 
   void printVersion(const Model &M) {

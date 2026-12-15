@@ -12,6 +12,7 @@ lms trace FILE         per-instruction execution facts as JSON
 lms solutions ...      the skill's catalog of tested solutions (see below)
 lms flags              the Luau flags lms sets, with where each value was read
 lms --version          lms, the Luau it runs, and the Luau the model was calibrated on
+lms update             bring this copy of the skill up to the latest on GitHub and rebuild lms
 ```
 Useful options:
 - `--per N`: the file calls the code under test N times. The report then gives the cost per call and its share of a frame. This is the quickest way to answer "is this worth optimizing at all".
@@ -56,7 +57,7 @@ Setup code is priced too. Keep it small next to the workload, or run the workloa
 ### Limits
 
 - It models the interpreter. `--!native` code is not modeled.
-- The model is calibrated on one Luau release. When lms runs a newer one, or the model is marked anything but `calibrated`, it prints a warning (and fills `warnings` in `--json`). Rankings between versions of the same code usually survive a few releases; absolute times are approximate until the model is recalibrated.
+- The model is calibrated on one Luau release. When lms runs a newer one, or the model is marked anything but `calibrated`, it prints a warning (and fills `warnings` in `--json`); `lms update` brings a newer model when the repository has one. Rankings between versions of the same code usually survive a few releases; absolute times are approximate until the model is recalibrated.
 - Costs were measured on a Haswell Pentium in Studio. On other desktop CPUs the absolute numbers shift and the ranking of versions mostly holds. On phones, and under native code, rankings can change; confirm there when it matters.
 - It prices instructions; it does not model the CPU cache. Layout effects that only appear when data outgrows the cache (SoA against AoS at 65,536 entities) need `Bench`.
 - API members that were never measured get an average price. Physics, replication, rendering and property-changed events are not simulated.
@@ -64,6 +65,8 @@ Setup code is priced too. Keep it small next to the workload, or run the workloa
 - Allocation and GC cost carry about ±30% error for short-lived garbage. The collector's real cost also grows with the amount of live data it traces, which a small test file does not have.
 
 ### Keeping lms current
+
+`lms update` replaces this copy of the skill with the latest one on GitHub and rebuilds lms. The model, the Studio flags, the Luau version, the references and the solutions only make sense together, so they move together, as the repository tested them; files the repository ignores (the build, the Luau checkout) stay. It downloads through git, which checks every file against its hash. `lms update --check` shows the versions on both sides and the files that would change, without touching anything. In a git checkout of the repository it only reports: use `git pull` there. A new Luau version recompiles Luau from scratch, which takes a few minutes.
 
 Opcode and builtin names come from the Luau checkout at build time, so a new Luau release builds without code changes. Builtins are priced by name, so renumbering them keeps their costs; opcodes the model has never seen get a generic cost.
 

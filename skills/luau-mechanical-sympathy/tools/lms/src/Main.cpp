@@ -11,6 +11,7 @@
 #include "Runtime.h"
 #include "Score.h"
 #include "Solutions.h"
+#include "Update.h"
 #include "Verdict.h"
 
 #include <cstdio>
@@ -38,6 +39,7 @@ namespace {
     remarks FILE     source with the compiler's remarks: what was inlined, unrolled, made a builtin
     solutions        the skill's catalog of solutions: list, get ID, check (lms solutions help)
     flags            the Luau flags, set as Roblox Studio sets them (lms flags help)
+    update           bring this copy of the skill up to the latest on GitHub and rebuild (lms update help)
     --version        lms, the Luau it runs and the Luau the model was calibrated on
 
   options:
@@ -213,6 +215,8 @@ int main(int Argc, char **Argv) {
       return runFlags(Argc, Argv);
     if (Argc >= 2 && std::strcmp(Argv[1], "solutions") == 0)
       return runSolutions(Argc, Argv);
+    if (Argc >= 2 && (std::strcmp(Argv[1], "update") == 0 || std::strcmp(Argv[1], "--update") == 0))
+      return runUpdate(Argc, Argv);
     Options O = parseArguments(Argc, Argv);
     if (O.command.empty() || O.command == "help" || O.command == "--help" || O.command == "-h") {
       std::fputs(kUsage, stdout);

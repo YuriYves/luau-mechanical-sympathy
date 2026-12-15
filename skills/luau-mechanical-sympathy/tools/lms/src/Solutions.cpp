@@ -6,6 +6,7 @@
 
 #include "Embedded.h"
 #include "Json.h"
+#include "Remote.h"
 #include "Runtime.h"
 
 #include <algorithm>
@@ -21,16 +22,6 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-
-#if defined(_WIN32)
-#define WIN32_LEAN_AND_MEAN
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#elif defined(__APPLE__)
-#include <mach-o/dyld.h>
-#endif
 
 namespace fs = std::filesystem;
 namespace lms {
@@ -53,7 +44,6 @@ namespace lms {
       --dir PATH        solutions folder (default: found next to the lms executable)
     )";
 
-    constexpr const char *kDefaultRepo = "https://github.com/YuriYves/luau-mechanical-sympathy.git";
     constexpr const char *kRepoSolutions = "skills/luau-mechanical-sympathy/solutions";
     const std::vector<std::string> kRequiredKeys = {"id", "title", "summary", "tags", "module", "test"};
     const std::vector<std::string> kRequiredSections = {"## When to use", "## When not to use", "## How it works",
@@ -217,65 +207,11 @@ namespace lms {
     // Locating the catalog
     //===----------------------------------------------------------------------===//
 
-    fs::path executablePath() {
-    #if defined(_WIN32)
-      wchar_t Buffer[4096];
-      DWORD N = GetModuleFileNameW(nullptr, Buffer, DWORD(std::size(Buffer)));
-      return N ? fs::path(std::wstring(Buffer, N)) : fs::path();
-    #elif defined(__APPLE__)
-      char Buffer[4096];
-      uint32_t Size = sizeof(Buffer);
-      return _NSGetExecutablePath(Buffer, &Size) == 0 ? fs::path(Buffer) : fs::path();
-    #else
-      std::error_code Ec;
-      return fs::read_symlink("/proc/self/exe", Ec);
-    #endif
-    }
-
-    /// The skill folder: the nearest ancestor of the executable (or of the working
-    /// directory) that holds SKILL.md and a solutions folder.
-    fs::path localSolutions() {
-      for (fs::path Start : {executablePath().parent_path(), fs::current_path()})
-        for (fs::path P = Start; !P.empty(); P = P.parent_path()) {
-          if (fs::is_regular_file(P / "SKILL.md") && fs::is_directory(P / "solutions"))
-            return P / "solutions";
-          if (P == P.parent_path())
-            break;
-        }
-      throw std::runtime_error("cannot find the skill's solutions folder; pass --dir PATH");
-    }
-
-    int shell(const std::string &Command) {
-      std::fflush(stdout);
-      return std::system(Command.c_str());
-    }
-
-    std::string quoted(const fs::path &P) { return "\"" + P.string() + "\""; }
+    fs::path localSolutions() { return skillRoot() / "solutions"; }
 
     /// Brings a sparse clone of the repository's solutions folder up to date and returns that folder.
     fs::path syncSolutions(const std::string &Repo) {
-      fs::path Cache = executablePath().parent_path() / "solutions-remote";
-      if (fs::is_directory(Cache / ".git")) {
-        if (shell("git -C " + quoted(Cache) + " remote set-url origin \"" + Repo + "\"") != 0 ||
-            shell("git -C " + quoted(Cache) + " fetch --depth 1 --quiet origin HEAD") != 0 ||
-            shell("git -C " + quoted(Cache) + " reset --hard --quiet FETCH_HEAD") != 0)
-          throw std::runtime_error("git could not update " + Cache.string() + " (is git installed and online?)");
-      } else {
-        std::error_code Ec;
-        fs::remove_all(Cache, Ec);
-        std::string Url = "\"" + Repo + "\"";
-        bool Cloned = shell("git clone --depth 1 --filter=blob:none --sparse --quiet " + Url + " " + quoted(Cache)) == 0 &&
-                      shell("git -C " + quoted(Cache) + " sparse-checkout set " + kRepoSolutions) == 0;
-        if (!Cloned) {
-          fs::remove_all(Cache, Ec);
-          if (shell("git clone --depth 1 --quiet " + Url + " " + quoted(Cache)) != 0)
-            throw std::runtime_error("git could not clone " + Repo + " (is git installed and online?)");
-        }
-      }
-      fs::path Remote = (Cache / kRepoSolutions).make_preferred();
-      if (!fs::is_directory(Remote))
-        throw std::runtime_error("the repository has no " + std::string(kRepoSolutions) + " folder yet");
-      return Remote;
+      return (syncRepoFolder(Repo, kRepoSolutions, "solutions-remote") / kRepoSolutions).make_preferred();
     }
 
     /// Text of every file of a solution, to tell whether two copies differ.
