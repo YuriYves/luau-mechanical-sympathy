@@ -29,580 +29,580 @@
 #include <stdexcept>
 
 namespace lms {
-  namespace {
-    constexpr const char *kEventNames[kEventCount] = {"index_table", "index_fn",   "key_miss",  "vector_prop",
-                                                      "len_string",  "api_get",    "api_set",   "api_call",
-                                                      "api_arith",   "mock_call",  "cframe_get", "api_arith_v"};
+	namespace {
+		constexpr const char *kEventNames[kEventCount] = {"index_table", "index_fn",   "key_miss",  "vector_prop",
+			"len_string",  "api_get",    "api_set",   "api_call",
+			"api_arith",   "mock_call",  "cframe_get", "api_arith_v"};
 
-    constexpr const char *kMockChunk = "=lms_roblox";
-    constexpr int kHistoryBits = 14;
-    constexpr uint32_t kHistoryMask = (1u << kHistoryBits) - 1;
+		constexpr const char *kMockChunk = "=lms_roblox";
+		constexpr int kHistoryBits = 14;
+		constexpr uint32_t kHistoryMask = (1u << kHistoryBits) - 1;
 
-    //===----------------------------------------------------------------------===//
-    // Tracer state
-    //===----------------------------------------------------------------------===//
+		//===----------------------------------------------------------------------===//
+		// Tracer state
+		//===----------------------------------------------------------------------===//
 
-    struct Tracer {
-      std::unordered_map<const Proto *, SiteTable> sites;
-      const Proto *currentProto = nullptr;
-      int currentPc = -1;
-      bool inMock = false;
+		struct Tracer {
+			std::unordered_map<const Proto *, SiteTable> sites;
+			const Proto *currentProto = nullptr;
+			int currentPc = -1;
+			bool inMock = false;
 
-      // Since Luau 0.744 a table's array part grows into a new block and the old one is freed, where it used to be realloc'd. The cost model was fitted on realloc growth (new size minus old size), so a store that grew the array gets the old array's bytes back.
-      Site *growthSite = nullptr;
-      LuaTable *growthTable = nullptr;
-      int growthOldSize = 0;
-      double growthGross = 0;
+			// Since Luau 0.744 a table's array part grows into a new block and the old one is freed, where it used to be realloc'd. The cost model was fitted on realloc growth (new size minus old size), so a store that grew the array gets the old array's bytes back.
+			Site *growthSite = nullptr;
+			LuaTable *growthTable = nullptr;
+			int growthOldSize = 0;
+			double growthGross = 0;
 
-      const Proto *branchProto = nullptr;
-      int branchPc = -1;
-      int branchLength = 0;
-      CallInfo *branchCall = nullptr;
+			const Proto *branchProto = nullptr;
+			int branchPc = -1;
+			int branchLength = 0;
+			CallInfo *branchCall = nullptr;
 
-      uint32_t history = 0;
-      uint8_t gshare[1 << kHistoryBits] = {};
-      uint8_t bimodal[1 << kHistoryBits] = {};
-      uint8_t chooser[1 << kHistoryBits] = {};
+			uint32_t history = 0;
+			uint8_t gshare[1 << kHistoryBits] = {};
+			uint8_t bimodal[1 << kHistoryBits] = {};
+			uint8_t chooser[1 << kHistoryBits] = {};
 
-      Site &site(const Proto *P, int Pc) {
-        auto It = sites.find(P);
-        if (It == sites.end())
-          It = sites.emplace(P, SiteTable(size_t(P->sizecode))).first;
-        return It->second[size_t(Pc)];
-      }
-    };
+			Site &site(const Proto *P, int Pc) {
+				auto It = sites.find(P);
+				if (It == sites.end())
+					It = sites.emplace(P, SiteTable(size_t(P->sizecode))).first;
+				return It->second[size_t(Pc)];
+			}
+		};
 
-    Tracer *tracerOf(lua_State *L) { return static_cast<Tracer *>(lua_callbacks(L)->userdata); }
+		Tracer *tracerOf(lua_State *L) { return static_cast<Tracer *>(lua_callbacks(L)->userdata); }
 
-    bool isMockProto(const Proto *P) { return P && P->source && std::strcmp(getstr(P->source), kMockChunk) == 0; }
+		bool isMockProto(const Proto *P) { return P && P->source && std::strcmp(getstr(P->source), kMockChunk) == 0; }
 
-    bool tracksBranch(int Op) {
-      switch (Op) {
-      case LOP_FORNPREP:
-      case LOP_FORGPREP_INEXT:
-      case LOP_FORGPREP_NEXT:
-        return true;
-      default:
-        return isConditional(LuauOpcode(Op));
-      }
-    }
+		bool tracksBranch(int Op) {
+			switch (Op) {
+			case LOP_FORNPREP:
+			case LOP_FORGPREP_INEXT:
+			case LOP_FORGPREP_NEXT:
+				return true;
+			default:
+				return isConditional(LuauOpcode(Op));
+			}
+		}
 
-    void saturate(uint8_t &Counter, bool Up) {
-      if (Up && Counter < 3)
-        ++Counter;
-      else if (!Up && Counter > 0)
-        --Counter;
-    }
+		void saturate(uint8_t &Counter, bool Up) {
+			if (Up && Counter < 3)
+				++Counter;
+			else if (!Up && Counter > 0)
+				--Counter;
+		}
 
-    /// Tournament predictor (gshare + bimodal + chooser), close to a desktop core's direction predictor.
-    void resolveBranch(Tracer &T, bool Taken) {
-      Site &S = T.site(T.branchProto, T.branchPc);
-      if (Taken)
-        S.taken += 1;
-      uint32_t Key = uint32_t((uintptr_t(T.branchProto) >> 4) * 2654435761u + uint32_t(T.branchPc) * 40503u);
-      uint32_t Bi = Key & kHistoryMask;
-      uint32_t Gi = (Key ^ T.history) & kHistoryMask;
-      bool PredBimodal = T.bimodal[Bi] >= 2;
-      bool PredGshare = T.gshare[Gi] >= 2;
-      bool Predicted = T.chooser[Bi] >= 2 ? PredGshare : PredBimodal;
-      if (Predicted != Taken)
-        S.mispredicted += 1;
-      if (PredBimodal != PredGshare) {
-        if (PredGshare == Taken)
-          saturate(T.chooser[Bi], true);
-        if (PredBimodal == Taken)
-          saturate(T.chooser[Bi], false);
-      }
-      saturate(T.bimodal[Bi], Taken);
-      saturate(T.gshare[Gi], Taken);
-      T.history = ((T.history << 1) | (Taken ? 1u : 0u)) & kHistoryMask;
-      T.branchProto = nullptr;
-    }
+		/// Tournament predictor (gshare + bimodal + chooser), close to a desktop core's direction predictor.
+		void resolveBranch(Tracer &T, bool Taken) {
+			Site &S = T.site(T.branchProto, T.branchPc);
+			if (Taken)
+				S.taken += 1;
+			uint32_t Key = uint32_t((uintptr_t(T.branchProto) >> 4) * 2654435761u + uint32_t(T.branchPc) * 40503u);
+			uint32_t Bi = Key & kHistoryMask;
+			uint32_t Gi = (Key ^ T.history) & kHistoryMask;
+			bool PredBimodal = T.bimodal[Bi] >= 2;
+			bool PredGshare = T.gshare[Gi] >= 2;
+			bool Predicted = T.chooser[Bi] >= 2 ? PredGshare : PredBimodal;
+			if (Predicted != Taken)
+				S.mispredicted += 1;
+			if (PredBimodal != PredGshare) {
+				if (PredGshare == Taken)
+					saturate(T.chooser[Bi], true);
+				if (PredBimodal == Taken)
+					saturate(T.chooser[Bi], false);
+			}
+			saturate(T.bimodal[Bi], Taken);
+			saturate(T.gshare[Gi], Taken);
+			T.history = ((T.history << 1) | (Taken ? 1u : 0u)) & kHistoryMask;
+			T.branchProto = nullptr;
+		}
 
-    void checkNumber(Site &S, const TValue *V) {
-      if (!ttisnumber(V)) {
-        if (!ttisvector(V) && !ttisuserdata(V))
-          S.slowPath += 1;
-        return;
-      }
-      double D = nvalue(V);
-      if (D != 0 && std::fabs(D) < DBL_MIN)
-        S.subnormal += 1;
-    }
+		void checkNumber(Site &S, const TValue *V) {
+			if (!ttisnumber(V)) {
+				if (!ttisvector(V) && !ttisuserdata(V))
+					S.slowPath += 1;
+				return;
+			}
+			double D = nvalue(V);
+			if (D != 0 && std::fabs(D) < DBL_MIN)
+				S.subnormal += 1;
+		}
 
-    bool isVectorComponent(const TString *K) {
-      if (!K || K->len != 1)
-        return false;
-      char C = getstr(K)[0];
-      return C == 'X' || C == 'Y' || C == 'Z' || C == 'x' || C == 'y' || C == 'z';
-    }
+		bool isVectorComponent(const TString *K) {
+			if (!K || K->len != 1)
+				return false;
+			char C = getstr(K)[0];
+			return C == 'X' || C == 'Y' || C == 'Z' || C == 'x' || C == 'y' || C == 'z';
+		}
 
-    void bump(Site &S, Event E) { S.events[size_t(E)] += 1; }
+		void bump(Site &S, Event E) { S.events[size_t(E)] += 1; }
 
-    //===----------------------------------------------------------------------===//
-    // Access-path classification
-    //===----------------------------------------------------------------------===//
+		//===----------------------------------------------------------------------===//
+		// Access-path classification
+		//===----------------------------------------------------------------------===//
 
-    void classifyIndex(lua_State *L, const Proto *P, int Pc, int Op, Site &S, const TValue *Object, const TValue *KeyReg,
-                      int C) {
-      bool IsSet = Op == LOP_SETTABLEKS || Op == LOP_SETTABLE || Op == LOP_SETTABLEN;
-      TString *KeyString = nullptr;
-      TValue NumberKey;
-      const TValue *Key = nullptr;
-      if (Op == LOP_GETTABLEKS || Op == LOP_SETTABLEKS || Op == LOP_NAMECALL) {
-        const TValue *K = &P->k[P->code[Pc + 1]];
-        if (ttisstring(K)) {
-          KeyString = tsvalue(K);
-          Key = K;
-        }
-      } else if (Op == LOP_GETTABLEN || Op == LOP_SETTABLEN) {
-        setnvalue(&NumberKey, double(C + 1));
-        Key = &NumberKey;
-      } else {
-        Key = KeyReg;
-        if (ttisstring(KeyReg))
-          KeyString = tsvalue(KeyReg);
-      }
+		void classifyIndex(lua_State *L, const Proto *P, int Pc, int Op, Site &S, const TValue *Object, const TValue *KeyReg,
+			int C) {
+			bool IsSet = Op == LOP_SETTABLEKS || Op == LOP_SETTABLE || Op == LOP_SETTABLEN;
+			TString *KeyString = nullptr;
+			TValue NumberKey;
+			const TValue *Key = nullptr;
+			if (Op == LOP_GETTABLEKS || Op == LOP_SETTABLEKS || Op == LOP_NAMECALL) {
+				const TValue *K = &P->k[P->code[Pc + 1]];
+				if (ttisstring(K)) {
+					KeyString = tsvalue(K);
+					Key = K;
+				}
+			} else if (Op == LOP_GETTABLEN || Op == LOP_SETTABLEN) {
+				setnvalue(&NumberKey, double(C + 1));
+				Key = &NumberKey;
+			} else {
+				Key = KeyReg;
+				if (ttisstring(KeyReg))
+					KeyString = tsvalue(KeyReg);
+			}
 
-      if (ttisuserdata(Object)) {
-        LuaTable *Meta = uvalue(Object)->metatable;
-        const TValue *Type = Meta ? luaH_getstr(Meta, luaS_new(L, "__type")) : nullptr;
-        if (Type && ttisstring(Type) && std::strcmp(svalue(Type), "CFrame") == 0 && !IsSet)
-          bump(S, Event::CFrameGet);
-        else
-          bump(S, Op == LOP_NAMECALL ? Event::ApiCall : IsSet ? Event::ApiSet : Event::ApiGet);
-        return;
-      }
-      if (ttisvector(Object)) {
-        if (Op == LOP_NAMECALL || !isVectorComponent(KeyString))
-          bump(S, Event::VectorMember);
-        return;
-      }
-      if (ttisstring(Object))
-        return;
-      if (!ttistable(Object)) {
-        S.slowPath += 1;
-        return;
-      }
+			if (ttisuserdata(Object)) {
+				LuaTable *Meta = uvalue(Object)->metatable;
+				const TValue *Type = Meta ? luaH_getstr(Meta, luaS_new(L, "__type")) : nullptr;
+				if (Type && ttisstring(Type) && std::strcmp(svalue(Type), "CFrame") == 0 && !IsSet)
+					bump(S, Event::CFrameGet);
+				else
+					bump(S, Op == LOP_NAMECALL ? Event::ApiCall : IsSet ? Event::ApiSet : Event::ApiGet);
+				return;
+			}
+			if (ttisvector(Object)) {
+				if (Op == LOP_NAMECALL || !isVectorComponent(KeyString))
+					bump(S, Event::VectorMember);
+				return;
+			}
+			if (ttisstring(Object))
+				return;
+			if (!ttistable(Object)) {
+				S.slowPath += 1;
+				return;
+			}
 
-      LuaTable *H = hvalue(Object);
-      if ((Op == LOP_GETTABLE || Op == LOP_SETTABLE) && ttisnumber(KeyReg)) {
-        double D = nvalue(KeyReg);
-        int Index = int(D);
-        if (double(Index) != D || Index < 1 || Index > H->sizearray)
-          S.hashNumericKeys += 1;
-      } else if ((Op == LOP_GETTABLEN || Op == LOP_SETTABLEN) && C + 1 > H->sizearray) {
-        S.hashNumericKeys += 1;
-      }
-      if (!Key || ttisnil(Key))
-        return;
+			LuaTable *H = hvalue(Object);
+			if ((Op == LOP_GETTABLE || Op == LOP_SETTABLE) && ttisnumber(KeyReg)) {
+				double D = nvalue(KeyReg);
+				int Index = int(D);
+				if (double(Index) != D || Index < 1 || Index > H->sizearray)
+					S.hashNumericKeys += 1;
+			} else if ((Op == LOP_GETTABLEN || Op == LOP_SETTABLEN) && C + 1 > H->sizearray) {
+				S.hashNumericKeys += 1;
+			}
+			if (!Key || ttisnil(Key))
+				return;
 
-      for (int Depth = 0; Depth < 16; ++Depth) {
-        if (!ttisnil(luaH_get(H, Key)))
-          return;
-        LuaTable *Meta = H->metatable;
-        const TValue *Handler =
-            Meta ? luaH_getstr(Meta, L->global->tmname[IsSet ? TM_NEWINDEX : TM_INDEX]) : nullptr;
-        if (!Handler || ttisnil(Handler)) {
-          if (!IsSet && Depth == 0)
-            bump(S, Event::KeyMiss);
-          return;
-        }
-        if (ttisfunction(Handler)) {
-          bump(S, Event::IndexFunction);
-          return;
-        }
-        if (!ttistable(Handler))
-          return;
-        bump(S, Event::IndexTable);
-        H = hvalue(Handler);
-      }
-    }
+			for (int Depth = 0; Depth < 16; ++Depth) {
+				if (!ttisnil(luaH_get(H, Key)))
+					return;
+				LuaTable *Meta = H->metatable;
+				const TValue *Handler =
+					Meta ? luaH_getstr(Meta, L->global->tmname[IsSet ? TM_NEWINDEX : TM_INDEX]) : nullptr;
+				if (!Handler || ttisnil(Handler)) {
+					if (!IsSet && Depth == 0)
+						bump(S, Event::KeyMiss);
+					return;
+				}
+				if (ttisfunction(Handler)) {
+					bump(S, Event::IndexFunction);
+					return;
+				}
+				if (!ttistable(Handler))
+					return;
+				bump(S, Event::IndexTable);
+				H = hvalue(Handler);
+			}
+		}
 
-    //===----------------------------------------------------------------------===//
-    // VM callbacks
-    //===----------------------------------------------------------------------===//
+		//===----------------------------------------------------------------------===//
+		// VM callbacks
+		//===----------------------------------------------------------------------===//
 
-    void settleGrowth(Tracer &T) {
-      if (!T.growthSite)
-        return;
-      if (T.growthOldSize > 0 && T.growthTable->sizearray > T.growthOldSize)
-        T.growthSite->allocBytes -= std::min(double(T.growthOldSize) * sizeof(TValue), T.growthGross);
-      T.growthSite = nullptr;
-    }
+		void settleGrowth(Tracer &T) {
+			if (!T.growthSite)
+				return;
+			if (T.growthOldSize > 0 && T.growthTable->sizearray > T.growthOldSize)
+				T.growthSite->allocBytes -= std::min(double(T.growthOldSize) * sizeof(TValue), T.growthGross);
+			T.growthSite = nullptr;
+		}
 
-    // The table a store instruction may grow: the target of a table store, or the first argument of a builtin or C function (table.insert).
-    const TValue *storeTarget(int Op, StkId Base, int A, int B) {
-      switch (Op) {
-      case LOP_SETTABLE:
-      case LOP_SETTABLEN:
-      case LOP_SETTABLEKS:
-        return Base + B;
-      case LOP_SETLIST:
-        return Base + A;
-      case LOP_FASTCALL1:
-      case LOP_FASTCALL2:
-      case LOP_FASTCALL2K:
-      case LOP_FASTCALL3:
-        return Base + B;
-      case LOP_CALL:
-      case LOP_CALLFB:
-        return ttisfunction(Base + A) && clvalue(Base + A)->isC ? Base + A + 1 : nullptr;
-      default:
-        return nullptr;
-      }
-    }
+		// The table a store instruction may grow: the target of a table store, or the first argument of a builtin or C function (table.insert).
+		const TValue *storeTarget(int Op, StkId Base, int A, int B) {
+			switch (Op) {
+			case LOP_SETTABLE:
+			case LOP_SETTABLEN:
+			case LOP_SETTABLEKS:
+				return Base + B;
+			case LOP_SETLIST:
+				return Base + A;
+			case LOP_FASTCALL1:
+			case LOP_FASTCALL2:
+			case LOP_FASTCALL2K:
+			case LOP_FASTCALL3:
+				return Base + B;
+			case LOP_CALL:
+			case LOP_CALLFB:
+				return ttisfunction(Base + A) && clvalue(Base + A)->isC ? Base + A + 1 : nullptr;
+			default:
+				return nullptr;
+			}
+		}
 
-    void onStep(lua_State *L, lua_Debug *) {
-      Tracer &T = *tracerOf(L);
-      settleGrowth(T);
-      CallInfo *Ci = L->ci;
-      Proto *P = Ci->p;
-      if (!P || !Ci->savedpc)
-        return;
-      int Pc = int(Ci->savedpc - P->code) - 1;
-      if (Pc < 0 || Pc >= P->sizecode)
-        return;
-      if (isMockProto(P)) {
-        T.inMock = true;
-        return;
-      }
-      T.inMock = false;
+		void onStep(lua_State *L, lua_Debug *) {
+			Tracer &T = *tracerOf(L);
+			settleGrowth(T);
+			CallInfo *Ci = L->ci;
+			Proto *P = Ci->p;
+			if (!P || !Ci->savedpc)
+				return;
+			int Pc = int(Ci->savedpc - P->code) - 1;
+			if (Pc < 0 || Pc >= P->sizecode)
+				return;
+			if (isMockProto(P)) {
+				T.inMock = true;
+				return;
+			}
+			T.inMock = false;
 
-      if (T.branchProto && T.branchCall == Ci && T.branchProto == P)
-        resolveBranch(T, Pc != T.branchPc + T.branchLength);
+			if (T.branchProto && T.branchCall == Ci && T.branchProto == P)
+				resolveBranch(T, Pc != T.branchPc + T.branchLength);
 
-      Instruction Insn = P->code[Pc];
-      int Op = LUAU_INSN_OP(Insn);
-      Site &S = T.site(P, Pc);
-      S.count += 1;
-      T.currentProto = P;
-      T.currentPc = Pc;
+			Instruction Insn = P->code[Pc];
+			int Op = LUAU_INSN_OP(Insn);
+			Site &S = T.site(P, Pc);
+			S.count += 1;
+			T.currentProto = P;
+			T.currentPc = Pc;
 
-      StkId Base = L->base;
-      int A = LUAU_INSN_A(Insn);
-      if (const TValue *Target = storeTarget(Op, Base, A, LUAU_INSN_B(Insn)); Target && ttistable(Target)) {
-        T.growthSite = &S;
-        T.growthTable = hvalue(Target);
-        T.growthOldSize = hvalue(Target)->sizearray;
-        T.growthGross = 0;
-      }
-      int B = LUAU_INSN_B(Insn);
-      int C = LUAU_INSN_C(Insn);
-      switch (Op) {
-      case LOP_ADD:
-      case LOP_SUB:
-      case LOP_MUL:
-      case LOP_DIV:
-      case LOP_MOD:
-      case LOP_POW:
-      case LOP_IDIV:
-        checkNumber(S, Base + B);
-        checkNumber(S, Base + C);
-        if (ttisuserdata(Base + B) && ttisuserdata(Base + C))
-          bump(S, Event::ApiArith);
-        else if (ttisuserdata(Base + B) || ttisuserdata(Base + C))
-          bump(S, Event::ApiArithVector);
-        break;
-      case LOP_ADDK:
-      case LOP_SUBK:
-      case LOP_MULK:
-      case LOP_DIVK:
-      case LOP_MODK:
-      case LOP_POWK:
-      case LOP_IDIVK:
-      case LOP_MINUS:
-        checkNumber(S, Base + B);
-        break;
-      case LOP_SUBRK:
-      case LOP_DIVRK:
-        checkNumber(S, Base + C);
-        break;
-      case LOP_GETTABLEKS:
-      case LOP_SETTABLEKS:
-      case LOP_NAMECALL:
-      case LOP_GETTABLE:
-      case LOP_SETTABLE:
-      case LOP_GETTABLEN:
-      case LOP_SETTABLEN:
-        classifyIndex(L, P, Pc, Op, S, Base + B, Base + C, C);
-        break;
-      case LOP_LENGTH:
-        if (ttisstring(Base + B))
-          bump(S, Event::LengthString);
-        break;
-      case LOP_CALL:
-      case LOP_CALLFB: {
-        const TValue *Callee = Base + A;
-        if (!ttisfunction(Callee))
-          break;
-        Closure *Cl = clvalue(Callee);
-        if (Cl->isC) {
-          S.cCalls += 1;
-          S.callee = Cl->c.debugname ? getstr(Cl->c.debugname) : "?";
-        } else if (isMockProto(Cl->l.p)) {
-          bump(S, Event::MockCall);
-          S.callee = Cl->l.p->debugname ? getstr(Cl->l.p->debugname) : "?";
-        }
-        break;
-      }
-      default:
-        break;
-      }
+			StkId Base = L->base;
+			int A = LUAU_INSN_A(Insn);
+			if (const TValue *Target = storeTarget(Op, Base, A, LUAU_INSN_B(Insn)); Target && ttistable(Target)) {
+				T.growthSite = &S;
+				T.growthTable = hvalue(Target);
+				T.growthOldSize = hvalue(Target)->sizearray;
+				T.growthGross = 0;
+			}
+			int B = LUAU_INSN_B(Insn);
+			int C = LUAU_INSN_C(Insn);
+			switch (Op) {
+			case LOP_ADD:
+			case LOP_SUB:
+			case LOP_MUL:
+			case LOP_DIV:
+			case LOP_MOD:
+			case LOP_POW:
+			case LOP_IDIV:
+				checkNumber(S, Base + B);
+				checkNumber(S, Base + C);
+				if (ttisuserdata(Base + B) && ttisuserdata(Base + C))
+					bump(S, Event::ApiArith);
+				else if (ttisuserdata(Base + B) || ttisuserdata(Base + C))
+					bump(S, Event::ApiArithVector);
+				break;
+			case LOP_ADDK:
+			case LOP_SUBK:
+			case LOP_MULK:
+			case LOP_DIVK:
+			case LOP_MODK:
+			case LOP_POWK:
+			case LOP_IDIVK:
+			case LOP_MINUS:
+				checkNumber(S, Base + B);
+				break;
+			case LOP_SUBRK:
+			case LOP_DIVRK:
+				checkNumber(S, Base + C);
+				break;
+			case LOP_GETTABLEKS:
+			case LOP_SETTABLEKS:
+			case LOP_NAMECALL:
+			case LOP_GETTABLE:
+			case LOP_SETTABLE:
+			case LOP_GETTABLEN:
+			case LOP_SETTABLEN:
+				classifyIndex(L, P, Pc, Op, S, Base + B, Base + C, C);
+				break;
+			case LOP_LENGTH:
+				if (ttisstring(Base + B))
+					bump(S, Event::LengthString);
+				break;
+			case LOP_CALL:
+			case LOP_CALLFB: {
+				const TValue *Callee = Base + A;
+				if (!ttisfunction(Callee))
+					break;
+				Closure *Cl = clvalue(Callee);
+				if (Cl->isC) {
+					S.cCalls += 1;
+					S.callee = Cl->c.debugname ? getstr(Cl->c.debugname) : "?";
+				} else if (isMockProto(Cl->l.p)) {
+					bump(S, Event::MockCall);
+					S.callee = Cl->l.p->debugname ? getstr(Cl->l.p->debugname) : "?";
+				}
+				break;
+			}
+			default:
+				break;
+			}
 
-      if (tracksBranch(Op)) {
-        T.branchProto = P;
-        T.branchPc = Pc;
-        T.branchLength = Luau::getOpLength(LuauOpcode(Op));
-        T.branchCall = Ci;
-      }
-    }
+			if (tracksBranch(Op)) {
+				T.branchProto = P;
+				T.branchPc = Pc;
+				T.branchLength = Luau::getOpLength(LuauOpcode(Op));
+				T.branchCall = Ci;
+			}
+		}
 
-    void onAllocate(lua_State *L, void *, size_t OldSize, size_t NewSize, uint8_t, int, int) {
-      Tracer &T = *tracerOf(L);
-      if (!T.currentProto || NewSize <= OldSize || T.inMock)
-        return;
-      auto It = T.sites.find(T.currentProto);
-      if (It == T.sites.end())
-        return;
-      Site &S = It->second[size_t(T.currentPc)];
-      S.allocBytes += double(NewSize - OldSize);
-      S.allocBlocks += 1;
-      if (&S == T.growthSite)
-        T.growthGross += double(NewSize - OldSize);
-    }
+		void onAllocate(lua_State *L, void *, size_t OldSize, size_t NewSize, uint8_t, int, int) {
+			Tracer &T = *tracerOf(L);
+			if (!T.currentProto || NewSize <= OldSize || T.inMock)
+				return;
+			auto It = T.sites.find(T.currentProto);
+			if (It == T.sites.end())
+				return;
+			Site &S = It->second[size_t(T.currentPc)];
+			S.allocBytes += double(NewSize - OldSize);
+			S.allocBlocks += 1;
+			if (&S == T.growthSite)
+				T.growthGross += double(NewSize - OldSize);
+		}
 
-    void *allocate(void *, void *Ptr, size_t, size_t NewSize) {
-      if (NewSize == 0) {
-        std::free(Ptr);
-        return nullptr;
-      }
-      return std::realloc(Ptr, NewSize);
-    }
+		void *allocate(void *, void *Ptr, size_t, size_t NewSize) {
+			if (NewSize == 0) {
+				std::free(Ptr);
+				return nullptr;
+			}
+			return std::realloc(Ptr, NewSize);
+		}
 
-    int silentPrint(lua_State *) { return 0; }
+		int silentPrint(lua_State *) { return 0; }
 
-    constexpr const char *kModulesKey = "lms_modules";
-    /// Module chunks stay referenced so their protos outlive the run (reports read them).
-    constexpr const char *kChunksKey = "lms_module_chunks";
+		constexpr const char *kModulesKey = "lms_modules";
+		/// Module chunks stay referenced so their protos outlive the run (reports read them).
+		constexpr const char *kChunksKey = "lms_module_chunks";
 
-    int luaRequire(lua_State *L) {
-      auto *R = static_cast<Runtime *>(lua_tolightuserdata(L, lua_upvalueindex(1)));
-      const char *Spec = luaL_checkstring(L, 1);
-      return R->requireModule(L, Spec);
-    }
+		int luaRequire(lua_State *L) {
+			auto *R = static_cast<Runtime *>(lua_tolightuserdata(L, lua_upvalueindex(1)));
+			const char *Spec = luaL_checkstring(L, 1);
+			return R->requireModule(L, Spec);
+		}
 
-    /// The file a require spec names, relative to the file of the calling chunk.
-    std::filesystem::path resolveModule(lua_State *Caller, const std::string &Spec) {
-      namespace fs = std::filesystem;
-      fs::path Base;
-      lua_Debug Ar;
-      if (lua_getinfo(Caller, 1, "s", &Ar) && Ar.source && (Ar.source[0] == '=' || Ar.source[0] == '@'))
-        Base = fs::path(Ar.source + 1).parent_path();
-      fs::path Wanted = Base / fs::path(Spec);
-      std::error_code Ec;
-      for (const fs::path &Candidate : {Wanted, fs::path(Wanted).concat(".luau"), fs::path(Wanted).concat(".lua"),
-                                        Wanted / "init.luau"})
-        if (fs::is_regular_file(Candidate, Ec))
-          return fs::weakly_canonical(Candidate, Ec);
-      // The skill's solutions require each other as siblings ("./SpringBank"), as they would sit in one folder of a game; here each lives in its own folder, so look in the neighbours too.
-      fs::path Name = fs::path(Spec).filename();
-      if (Spec.rfind("./", 0) == 0 && fs::is_directory(Base.parent_path(), Ec))
-        for (const fs::directory_entry &E : fs::directory_iterator(Base.parent_path(), Ec))
-          if (E.is_directory(Ec))
-            for (const fs::path &Candidate : {E.path() / fs::path(Name).concat(".luau"), E.path() / Name})
-              if (fs::is_regular_file(Candidate, Ec))
-                return fs::weakly_canonical(Candidate, Ec);
-      return {};
-    }
+		/// The file a require spec names, relative to the file of the calling chunk.
+		std::filesystem::path resolveModule(lua_State *Caller, const std::string &Spec) {
+			namespace fs = std::filesystem;
+			fs::path Base;
+			lua_Debug Ar;
+			if (lua_getinfo(Caller, 1, "s", &Ar) && Ar.source && (Ar.source[0] == '=' || Ar.source[0] == '@'))
+				Base = fs::path(Ar.source + 1).parent_path();
+			fs::path Wanted = Base / fs::path(Spec);
+			std::error_code Ec;
+			for (const fs::path &Candidate : {Wanted, fs::path(Wanted).concat(".luau"), fs::path(Wanted).concat(".lua"),
+					Wanted / "init.luau"})
+				if (fs::is_regular_file(Candidate, Ec))
+					return fs::weakly_canonical(Candidate, Ec);
+			// The skill's solutions require each other as siblings ("./SpringBank"), as they would sit in one folder of a game; here each lives in its own folder, so look in the neighbours too.
+			fs::path Name = fs::path(Spec).filename();
+			if (Spec.rfind("./", 0) == 0 && fs::is_directory(Base.parent_path(), Ec))
+				for (const fs::directory_entry &E : fs::directory_iterator(Base.parent_path(), Ec))
+					if (E.is_directory(Ec))
+						for (const fs::path &Candidate : {E.path() / fs::path(Name).concat(".luau"), E.path() / Name})
+							if (fs::is_regular_file(Candidate, Ec))
+								return fs::weakly_canonical(Candidate, Ec);
+			return {};
+		}
 
-    std::vector<std::string> splitSource(const std::string &Text) {
-      std::vector<std::string> Lines;
-      std::stringstream In(Text);
-      for (std::string Line; std::getline(In, Line);)
-        Lines.push_back(Line);
-      return Lines;
-    }
+		std::vector<std::string> splitSource(const std::string &Text) {
+			std::vector<std::string> Lines;
+			std::stringstream In(Text);
+			for (std::string Line; std::getline(In, Line);)
+				Lines.push_back(Line);
+			return Lines;
+		}
 
-    Luau::CompileOptions compileOptions(const RuntimeOptions &Options) {
-      Luau::CompileOptions Co;
-      Co.optimizationLevel = Options.optimizationLevel;
-      Co.debugLevel = 1;
-      if (Options.roblox) {
-        Co.vectorLib = "Vector3";
-        Co.vectorCtor = "new";
-        Co.vectorType = "Vector3";
-      }
-      return Co;
-    }
+		Luau::CompileOptions compileOptions(const RuntimeOptions &Options) {
+			Luau::CompileOptions Co;
+			Co.optimizationLevel = Options.optimizationLevel;
+			Co.debugLevel = 1;
+			if (Options.roblox) {
+				Co.vectorLib = "Vector3";
+				Co.vectorCtor = "new";
+				Co.vectorType = "Vector3";
+			}
+			return Co;
+		}
 
-    void loadChunk(lua_State *L, std::string_view Source, const char *ChunkName, const RuntimeOptions &Options) {
-      std::string Bytecode = Luau::compile(std::string(Source), compileOptions(Options));
-      if (luau_load(L, ChunkName, Bytecode.data(), Bytecode.size(), 0) != 0) {
-        std::string Message = lua_tostring(L, -1);
-        lua_pop(L, 1);
-        throw std::runtime_error(Message);
-      }
-    }
+		void loadChunk(lua_State *L, std::string_view Source, const char *ChunkName, const RuntimeOptions &Options) {
+			std::string Bytecode = Luau::compile(std::string(Source), compileOptions(Options));
+			if (luau_load(L, ChunkName, Bytecode.data(), Bytecode.size(), 0) != 0) {
+				std::string Message = lua_tostring(L, -1);
+				lua_pop(L, 1);
+				throw std::runtime_error(Message);
+			}
+		}
 
-    void collectFunctions(const Proto *P, std::vector<Function> &Out) {
-      Out.push_back(decode(P));
-      for (int I = 0; I < P->sizep; ++I)
-        collectFunctions(P->p[I], Out);
-    }
-  } // namespace
+		void collectFunctions(const Proto *P, std::vector<Function> &Out) {
+			Out.push_back(decode(P));
+			for (int I = 0; I < P->sizep; ++I)
+				collectFunctions(P->p[I], Out);
+		}
+	} // namespace
 
-  const char *eventName(Event E) { return kEventNames[size_t(E)]; }
+	const char *eventName(Event E) { return kEventNames[size_t(E)]; }
 
-  //===----------------------------------------------------------------------===//
-  // Runtime
-  //===----------------------------------------------------------------------===//
+	//===----------------------------------------------------------------------===//
+	// Runtime
+	//===----------------------------------------------------------------------===//
 
-  Runtime::Runtime(RuntimeOptions Opts, std::string_view MockSource) : Options(Opts) {
-    L = lua_newstate(allocate, nullptr);
-    luaL_openlibs(L);
-    lua_pushcfunction(L, silentPrint, "print");
-    lua_setglobal(L, "print");
-    lua_pushlightuserdata(L, this);
-    lua_pushcclosure(L, luaRequire, "require", 1);
-    lua_setglobal(L, "require");
-    lua_newtable(L);
-    lua_setfield(L, LUA_REGISTRYINDEX, kModulesKey);
-    lua_newtable(L);
-    lua_setfield(L, LUA_REGISTRYINDEX, kChunksKey);
+	Runtime::Runtime(RuntimeOptions Opts, std::string_view MockSource) : Options(Opts) {
+		L = lua_newstate(allocate, nullptr);
+		luaL_openlibs(L);
+		lua_pushcfunction(L, silentPrint, "print");
+		lua_setglobal(L, "print");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, luaRequire, "require", 1);
+		lua_setglobal(L, "require");
+		lua_newtable(L);
+		lua_setfield(L, LUA_REGISTRYINDEX, kModulesKey);
+		lua_newtable(L);
+		lua_setfield(L, LUA_REGISTRYINDEX, kChunksKey);
 
-    if (Options.roblox && !MockSource.empty()) {
-      loadChunk(L, MockSource, kMockChunk, Options);
-      if (lua_pcall(L, 0, 0, 0) != 0)
-        throw std::runtime_error(std::string("roblox mock: ") + lua_tostring(L, -1));
-      lua_pushvector(L, 0.0f, 0.0f, 0.0f);
-      lua_newtable(L);
-      lua_getglobal(L, "_LMS_VECTOR_INDEX");
-      lua_setfield(L, -2, "__index");
-      lua_setmetatable(L, -2);
-      lua_pop(L, 1);
-    }
+		if (Options.roblox && !MockSource.empty()) {
+			loadChunk(L, MockSource, kMockChunk, Options);
+			if (lua_pcall(L, 0, 0, 0) != 0)
+				throw std::runtime_error(std::string("roblox mock: ") + lua_tostring(L, -1));
+			lua_pushvector(L, 0.0f, 0.0f, 0.0f);
+			lua_newtable(L);
+			lua_getglobal(L, "_LMS_VECTOR_INDEX");
+			lua_setfield(L, -2, "__index");
+			lua_setmetatable(L, -2);
+			lua_pop(L, 1);
+		}
 
-    luaL_sandbox(L);
-    Thread = lua_newthread(L);
-    luaL_sandboxthread(Thread);
-  }
+		luaL_sandbox(L);
+		Thread = lua_newthread(L);
+		luaL_sandboxthread(Thread);
+	}
 
-  Runtime::~Runtime() {
-    if (L)
-      lua_close(L);
-  }
+	Runtime::~Runtime() {
+		if (L)
+			lua_close(L);
+	}
 
-  void Runtime::load(std::string_view Source, const std::string &ChunkName) {
-    loadChunk(Thread, Source, ("=" + ChunkName).c_str(), Options);
-    const TValue *Main = Thread->top - 1;
-    Functions.clear();
-    collectFunctions(clvalue(Main)->l.p, Functions);
-  }
+	void Runtime::load(std::string_view Source, const std::string &ChunkName) {
+		loadChunk(Thread, Source, ("=" + ChunkName).c_str(), Options);
+		const TValue *Main = Thread->top - 1;
+		Functions.clear();
+		collectFunctions(clvalue(Main)->l.p, Functions);
+	}
 
-  std::unordered_map<const Proto *, SiteTable> Runtime::run() {
-    Tracer T;
-    lua_Callbacks *Cb = lua_callbacks(L);
-    Cb->userdata = &T;
-    Cb->debugstep = onStep;
-    Cb->onallocate = onAllocate;
-    lua_singlestep(Thread, 1);
-    int Status = lua_resume(Thread, nullptr, 0);
-    settleGrowth(T);
-    Cb->debugstep = nullptr;
-    Cb->onallocate = nullptr;
-    Cb->userdata = nullptr;
-    if (Status != LUA_OK && Status != LUA_YIELD)
-      throw std::runtime_error(std::string("runtime error: ") + lua_tostring(Thread, -1));
+	std::unordered_map<const Proto *, SiteTable> Runtime::run() {
+		Tracer T;
+		lua_Callbacks *Cb = lua_callbacks(L);
+		Cb->userdata = &T;
+		Cb->debugstep = onStep;
+		Cb->onallocate = onAllocate;
+		lua_singlestep(Thread, 1);
+		int Status = lua_resume(Thread, nullptr, 0);
+		settleGrowth(T);
+		Cb->debugstep = nullptr;
+		Cb->onallocate = nullptr;
+		Cb->userdata = nullptr;
+		if (Status != LUA_OK && Status != LUA_YIELD)
+			throw std::runtime_error(std::string("runtime error: ") + lua_tostring(Thread, -1));
 
-    for (auto It = T.sites.begin(); It != T.sites.end();)
-      It = isMockProto(It->first) ? T.sites.erase(It) : std::next(It);
-    return std::move(T.sites);
-  }
+		for (auto It = T.sites.begin(); It != T.sites.end();)
+			It = isMockProto(It->first) ? T.sites.erase(It) : std::next(It);
+		return std::move(T.sites);
+	}
 
-  void Runtime::execute() {
-    int Status = lua_resume(Thread, nullptr, 0);
-    if (Status != LUA_OK && Status != LUA_YIELD)
-      throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
-  }
+	void Runtime::execute() {
+		int Status = lua_resume(Thread, nullptr, 0);
+		if (Status != LUA_OK && Status != LUA_YIELD)
+			throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
+	}
 
-  double Runtime::benchmark(int Arg, int Trials) {
-    if (BenchRef < 0) {
-      execute();
-      if (!lua_isfunction(Thread, -1))
-        throw std::runtime_error("the chunk must return the function to time");
-      BenchRef = lua_ref(Thread, -1);
-      lua_settop(Thread, 0);
-    }
-    double Best = 1e300;
-    for (int T = 0; T < Trials; ++T) {
-      lua_getref(Thread, BenchRef);
-      lua_pushinteger(Thread, Arg);
-      auto Start = std::chrono::steady_clock::now();
-      int Status = lua_pcall(Thread, 1, 0, 0);
-      double Seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - Start).count();
-      if (Status != LUA_OK)
-        throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
-      Best = std::min(Best, Seconds);
-    }
-    return Best;
-  }
+	double Runtime::benchmark(int Arg, int Trials) {
+		if (BenchRef < 0) {
+			execute();
+			if (!lua_isfunction(Thread, -1))
+				throw std::runtime_error("the chunk must return the function to time");
+			BenchRef = lua_ref(Thread, -1);
+			lua_settop(Thread, 0);
+		}
+		double Best = 1e300;
+		for (int T = 0; T < Trials; ++T) {
+			lua_getref(Thread, BenchRef);
+			lua_pushinteger(Thread, Arg);
+			auto Start = std::chrono::steady_clock::now();
+			int Status = lua_pcall(Thread, 1, 0, 0);
+			double Seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - Start).count();
+			if (Status != LUA_OK)
+				throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
+			Best = std::min(Best, Seconds);
+		}
+		return Best;
+	}
 
-  int Runtime::requireModule(lua_State *Caller, const std::string &Spec) {
-    std::filesystem::path File = resolveModule(Caller, Spec);
-    if (File.empty())
-      luaL_error(Caller, "require: no module file for '%s' next to the calling file", Spec.c_str());
-    std::string Key = File.string();
+	int Runtime::requireModule(lua_State *Caller, const std::string &Spec) {
+		std::filesystem::path File = resolveModule(Caller, Spec);
+		if (File.empty())
+			luaL_error(Caller, "require: no module file for '%s' next to the calling file", Spec.c_str());
+		std::string Key = File.string();
 
-    lua_getfield(Caller, LUA_REGISTRYINDEX, kModulesKey);
-    lua_getfield(Caller, -1, Key.c_str());
-    if (!lua_isnil(Caller, -1))
-      return 1;
-    lua_pop(Caller, 1);
+		lua_getfield(Caller, LUA_REGISTRYINDEX, kModulesKey);
+		lua_getfield(Caller, -1, Key.c_str());
+		if (!lua_isnil(Caller, -1))
+			return 1;
+		lua_pop(Caller, 1);
 
-    std::ifstream In(File, std::ios::binary);
-    std::stringstream Buf;
-    Buf << In.rdbuf();
-    std::string Source = Buf.str();
-    std::string Bytecode = Luau::compile(Source, compileOptions(Options));
-    if (luau_load(Caller, ("=" + Key).c_str(), Bytecode.data(), Bytecode.size(), 0) != 0)
-      lua_error(Caller);
+		std::ifstream In(File, std::ios::binary);
+		std::stringstream Buf;
+		Buf << In.rdbuf();
+		std::string Source = Buf.str();
+		std::string Bytecode = Luau::compile(Source, compileOptions(Options));
+		if (luau_load(Caller, ("=" + Key).c_str(), Bytecode.data(), Bytecode.size(), 0) != 0)
+			lua_error(Caller);
 
-    int Offset = int(Modules.size() + 1) * kModuleLineStride;
-    std::vector<Function> Loaded;
-    collectFunctions(clvalue(Caller->top - 1)->l.p, Loaded);
-    for (Function &F : Loaded) {
-      F.lineDefined += Offset;
-      for (Instr &I : F.code)
-        I.line += Offset;
-      Functions.push_back(std::move(F));
-    }
-    Modules.push_back(LoadedModule{Key, File.filename().string(), splitSource(Source)});
+		int Offset = int(Modules.size() + 1) * kModuleLineStride;
+		std::vector<Function> Loaded;
+		collectFunctions(clvalue(Caller->top - 1)->l.p, Loaded);
+		for (Function &F : Loaded) {
+			F.lineDefined += Offset;
+			for (Instr &I : F.code)
+				I.line += Offset;
+			Functions.push_back(std::move(F));
+		}
+		Modules.push_back(LoadedModule{Key, File.filename().string(), splitSource(Source)});
 
-    lua_getfield(Caller, LUA_REGISTRYINDEX, kChunksKey);
-    lua_pushvalue(Caller, -2);
-    lua_rawseti(Caller, -2, int(Modules.size()));
-    lua_pop(Caller, 1);
-    lua_call(Caller, 0, 1);
-    if (lua_isnil(Caller, -1)) {
-      lua_pop(Caller, 1);
-      lua_pushboolean(Caller, 1);
-    }
-    lua_pushvalue(Caller, -1);
-    lua_setfield(Caller, -3, Key.c_str());
-    return 1;
-  }
+		lua_getfield(Caller, LUA_REGISTRYINDEX, kChunksKey);
+		lua_pushvalue(Caller, -2);
+		lua_rawseti(Caller, -2, int(Modules.size()));
+		lua_pop(Caller, 1);
+		lua_call(Caller, 0, 1);
+		if (lua_isnil(Caller, -1)) {
+			lua_pop(Caller, 1);
+			lua_pushboolean(Caller, 1);
+		}
+		lua_pushvalue(Caller, -1);
+		lua_setfield(Caller, -3, Key.c_str());
+		return 1;
+	}
 
-  std::string compilerRemarks(std::string_view Source, const RuntimeOptions &Options) {
-    Luau::BytecodeBuilder Builder;
-    std::string Text(Source);
-    Builder.setDumpFlags(Luau::BytecodeBuilder::Dump_Source | Luau::BytecodeBuilder::Dump_Remarks);
-    Builder.setDumpSource(Text);
-    try {
-      Luau::compileOrThrow(Builder, Text, compileOptions(Options));
-    } catch (const std::exception &E) {
-      throw std::runtime_error(std::string("compile error: ") + E.what());
-    }
-    return Builder.dumpSourceRemarks();
-  }
+	std::string compilerRemarks(std::string_view Source, const RuntimeOptions &Options) {
+		Luau::BytecodeBuilder Builder;
+		std::string Text(Source);
+		Builder.setDumpFlags(Luau::BytecodeBuilder::Dump_Source | Luau::BytecodeBuilder::Dump_Remarks);
+		Builder.setDumpSource(Text);
+		try {
+			Luau::compileOrThrow(Builder, Text, compileOptions(Options));
+		} catch (const std::exception &E) {
+			throw std::runtime_error(std::string("compile error: ") + E.what());
+		}
+		return Builder.dumpSourceRemarks();
+	}
 } // namespace lms

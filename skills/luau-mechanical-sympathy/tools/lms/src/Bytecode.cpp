@@ -11,125 +11,124 @@
 #include "lobject.h"
 
 namespace lms {
-  const char *opName(LuauOpcode Op) {
-    // Luau's own names, so new opcodes need no change here. Its table leaves out the two opcodes that never
-    // reach the dump (NOP, NATIVECALL).
-    switch (Op) {
-    case LOP_NOP:
-      return "NOP";
-    case LOP_NATIVECALL:
-      return "NATIVECALL";
-    default:
-      return int(Op) >= 0 && int(Op) < LOP__COUNT ? Luau::Bytecode::getLuauOpcodeName(Op) : "?";
-    }
-  }
+	const char *opName(LuauOpcode Op) {
+		// Luau's own names, so new opcodes need no change here. Its table leaves out the two opcodes that never reach the dump (NOP, NATIVECALL).
+		switch (Op) {
+		case LOP_NOP:
+			return "NOP";
+		case LOP_NATIVECALL:
+			return "NATIVECALL";
+		default:
+			return int(Op) >= 0 && int(Op) < LOP__COUNT ? Luau::Bytecode::getLuauOpcodeName(Op) : "?";
+		}
+	}
 
-  LuauOpcode modelOp(LuauOpcode Op) { return Op == LOP_CALLFB ? LOP_CALL : Op; }
-  bool isBuiltinFastCall(LuauOpcode Op) {
-    switch (Op) {
-    case LOP_FASTCALL:
-    case LOP_FASTCALL1:
-    case LOP_FASTCALL2:
-    case LOP_FASTCALL2K:
-    case LOP_FASTCALL3:
-      return true;
-    default:
-      return false;
-    }
-  }
+	LuauOpcode modelOp(LuauOpcode Op) { return Op == LOP_CALLFB ? LOP_CALL : Op; }
+	bool isBuiltinFastCall(LuauOpcode Op) {
+		switch (Op) {
+		case LOP_FASTCALL:
+		case LOP_FASTCALL1:
+		case LOP_FASTCALL2:
+		case LOP_FASTCALL2K:
+		case LOP_FASTCALL3:
+			return true;
+		default:
+			return false;
+		}
+	}
 
-  bool isControl(LuauOpcode Op) {
-    switch (Op) {
-    case LOP_JUMP:
-    case LOP_JUMPBACK:
-    case LOP_JUMPX:
-    case LOP_FORNPREP:
-    case LOP_FORNLOOP:
-    case LOP_FORGPREP:
-    case LOP_FORGPREP_INEXT:
-    case LOP_FORGPREP_NEXT:
-    case LOP_FORGLOOP:
-    case LOP_RETURN:
-      return true;
-    default:
-      return isConditional(Op);
-    }
-  }
+	bool isControl(LuauOpcode Op) {
+		switch (Op) {
+		case LOP_JUMP:
+		case LOP_JUMPBACK:
+		case LOP_JUMPX:
+		case LOP_FORNPREP:
+		case LOP_FORNLOOP:
+		case LOP_FORGPREP:
+		case LOP_FORGPREP_INEXT:
+		case LOP_FORGPREP_NEXT:
+		case LOP_FORGLOOP:
+		case LOP_RETURN:
+			return true;
+		default:
+			return isConditional(Op);
+		}
+	}
 
-  bool isConditional(LuauOpcode Op) {
-    switch (Op) {
-    case LOP_JUMPIF:
-    case LOP_JUMPIFNOT:
-    case LOP_JUMPIFEQ:
-    case LOP_JUMPIFLE:
-    case LOP_JUMPIFLT:
-    case LOP_JUMPIFNOTEQ:
-    case LOP_JUMPIFNOTLE:
-    case LOP_JUMPIFNOTLT:
-    case LOP_JUMPXEQKNIL:
-    case LOP_JUMPXEQKB:
-    case LOP_JUMPXEQKN:
-    case LOP_JUMPXEQKS:
-    case LOP_FORNLOOP:
-    case LOP_FORGLOOP:
-      return true;
-    default:
-      return false;
-    }
-  }
+	bool isConditional(LuauOpcode Op) {
+		switch (Op) {
+		case LOP_JUMPIF:
+		case LOP_JUMPIFNOT:
+		case LOP_JUMPIFEQ:
+		case LOP_JUMPIFLE:
+		case LOP_JUMPIFLT:
+		case LOP_JUMPIFNOTEQ:
+		case LOP_JUMPIFNOTLE:
+		case LOP_JUMPIFNOTLT:
+		case LOP_JUMPXEQKNIL:
+		case LOP_JUMPXEQKB:
+		case LOP_JUMPXEQKN:
+		case LOP_JUMPXEQKS:
+		case LOP_FORNLOOP:
+		case LOP_FORGLOOP:
+			return true;
+		default:
+			return false;
+		}
+	}
 
-  bool isLoopBack(LuauOpcode Op) { return Luau::isLoopJump(Op); }
+	bool isLoopBack(LuauOpcode Op) { return Luau::isLoopJump(Op); }
 
-  Function decode(const Proto *P) {
-    Function F;
-    F.proto = P;
-    F.name = P->debugname ? getstr(P->debugname) : "";
-    F.lineDefined = P->linedefined;
-    for (int Pc = 0; Pc < P->sizecode;) {
-      Instruction Insn = P->code[Pc];
-      Instr I;
-      I.pc = Pc;
-      I.op = LuauOpcode(LUAU_INSN_OP(Insn));
-      I.a = LUAU_INSN_A(Insn);
-      I.b = LUAU_INSN_B(Insn);
-      I.c = LUAU_INSN_C(Insn);
-      I.d = LUAU_INSN_D(Insn);
-      int Length = Luau::getOpLength(I.op);
-      I.aux = Length > 1 && Pc + 1 < P->sizecode ? P->code[Pc + 1] : 0;
-      I.line = luaG_getline(const_cast<Proto *>(P), Pc);
-      I.target = Luau::getJumpTarget(Insn, uint32_t(Pc));
-      F.code.push_back(I);
-      Pc += Length;
-    }
-    return F;
-  }
+	Function decode(const Proto *P) {
+		Function F;
+		F.proto = P;
+		F.name = P->debugname ? getstr(P->debugname) : "";
+		F.lineDefined = P->linedefined;
+		for (int Pc = 0; Pc < P->sizecode;) {
+			Instruction Insn = P->code[Pc];
+			Instr I;
+			I.pc = Pc;
+			I.op = LuauOpcode(LUAU_INSN_OP(Insn));
+			I.a = LUAU_INSN_A(Insn);
+			I.b = LUAU_INSN_B(Insn);
+			I.c = LUAU_INSN_C(Insn);
+			I.d = LUAU_INSN_D(Insn);
+			int Length = Luau::getOpLength(I.op);
+			I.aux = Length > 1 && Pc + 1 < P->sizecode ? P->code[Pc + 1] : 0;
+			I.line = luaG_getline(const_cast<Proto *>(P), Pc);
+			I.target = Luau::getJumpTarget(Insn, uint32_t(Pc));
+			F.code.push_back(I);
+			Pc += Length;
+		}
+		return F;
+	}
 
-  const double *numberConstant(const Proto *P, int K) {
-    if (K < 0 || K >= P->sizek || !ttisnumber(&P->k[K]))
-      return nullptr;
-    return &P->k[K].value.n;
-  }
+	const double *numberConstant(const Proto *P, int K) {
+		if (K < 0 || K >= P->sizek || !ttisnumber(&P->k[K]))
+			return nullptr;
+		return &P->k[K].value.n;
+	}
 
-  std::string stringConstant(const Proto *P, int K) {
-    if (K < 0 || K >= P->sizek || !ttisstring(&P->k[K]))
-      return {};
-    return getstr(tsvalue(&P->k[K]));
-  }
+	std::string stringConstant(const Proto *P, int K) {
+		if (K < 0 || K >= P->sizek || !ttisstring(&P->k[K]))
+			return {};
+		return getstr(tsvalue(&P->k[K]));
+	}
 
-  std::string memberName(const Proto *P, const Instr &I) {
-    switch (I.op) {
-    case LOP_GETTABLEKS:
-    case LOP_SETTABLEKS:
-    case LOP_NAMECALL:
-    case LOP_GETGLOBAL:
-    case LOP_SETGLOBAL:
-      return stringConstant(P, int(I.aux));
-    case LOP_LOADK:
-      return stringConstant(P, I.d);
-    case LOP_LOADKX:
-      return stringConstant(P, int(I.aux));
-    default:
-      return {};
-    }
-  }
+	std::string memberName(const Proto *P, const Instr &I) {
+		switch (I.op) {
+		case LOP_GETTABLEKS:
+		case LOP_SETTABLEKS:
+		case LOP_NAMECALL:
+		case LOP_GETGLOBAL:
+		case LOP_SETGLOBAL:
+			return stringConstant(P, int(I.aux));
+		case LOP_LOADK:
+			return stringConstant(P, I.d);
+		case LOP_LOADKX:
+			return stringConstant(P, int(I.aux));
+		default:
+			return {};
+		}
+	}
 } // namespace lms

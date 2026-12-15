@@ -5,9 +5,9 @@
 #===-----------------------------------------------------------------------===#
 
 function(to_c_array PATH OUT_VAR)
-  file(READ "${PATH}" HEX HEX)
-  string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," BYTES "${HEX}")
-  set(${OUT_VAR} "${BYTES}0x00" PARENT_SCOPE)
+	file(READ "${PATH}" HEX HEX)
+	string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," BYTES "${HEX}")
+	set(${OUT_VAR} "${BYTES}0x00" PARENT_SCOPE)
 endfunction()
 
 to_c_array("${MODEL}" MODEL_BYTES)

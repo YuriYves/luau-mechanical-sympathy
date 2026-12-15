@@ -1,0 +1,63 @@
+# Builds lms on Linux (gcc and clang), macOS (Apple clang) and Windows (MSYS2 gcc), runs the solution tests, and runs lms build on each runner: its factors against the calibration machine show how other CPUs and compilers move the costs, and appear as notices on the run.
+name: lms
+
+on:
+  push:
+    branches: [main]
+    paths: ["skills/**", ".github/workflows/lms.yml"]
+  pull_request:
+    paths: ["skills/**", ".github/workflows/lms.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux gcc, os: ubuntu-latest, cxx: g++, shell: bash }
+          - { name: Linux clang, os: ubuntu-latest, cxx: clang++, shell: bash }
+          - { name: macOS clang, os: macos-latest, cxx: clang++, shell: bash }
+          - { name: Windows MSYS2 gcc, os: windows-latest, cxx: g++, shell: "msys2 {0}" }
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+        working-directory: skills/luau-mechanical-sympathy/tools/lms
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+
+      - name: Install build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Install build tools (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+
+      - name: Build
+        run: bash build.sh
+
+      - name: Version
+        run: build/lms --version
+
+      - name: Solution tests
+        run: build/lms solutions check
+
+      - name: Profile this runner
+        run: |
+          build/lms build | tee profile.txt
+          cpu="$(build/lms --version | sed -n 's/^local profile for \(.*\) (lms build.*/\1/p')"
+          factors="$(grep '^common' profile.txt | tr -d ';')"
+          ratios="$(awk '$(NF-1) ~ /^[0-9.]+$/ && NF >= 5 && $1 != "anchor" {printf "%s ", $(NF-1)}' profile.txt)"
+          echo "::notice title=${{ matrix.name }} on ${cpu}::${factors} | anchor ratios: ${ratios}"

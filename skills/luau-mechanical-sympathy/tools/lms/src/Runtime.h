@@ -18,100 +18,98 @@
 struct lua_State;
 
 namespace lms {
-  enum class Event {
-    IndexTable,
-    IndexFunction,
-    KeyMiss,
-    VectorMember,
-    LengthString,
-    ApiGet,
-    ApiSet,
-    ApiCall,
-    ApiArith,
-    MockCall,
-    CFrameGet,
-    ApiArithVector,
-    Count
-  };
+	enum class Event {
+		IndexTable,
+		IndexFunction,
+		KeyMiss,
+		VectorMember,
+		LengthString,
+		ApiGet,
+		ApiSet,
+		ApiCall,
+		ApiArith,
+		MockCall,
+		CFrameGet,
+		ApiArithVector,
+		Count
+			};
 
-  constexpr size_t kEventCount = size_t(Event::Count);
+	constexpr size_t kEventCount = size_t(Event::Count);
 
-  const char *eventName(Event E);
+	const char *eventName(Event E);
 
-  /// What one bytecode instruction did during the run.
-  struct Site {
-    double count = 0;
-    double taken = 0;
-    double mispredicted = 0;
-    double subnormal = 0;
-    double slowPath = 0;
-    double allocBytes = 0;
-    double allocBlocks = 0;
-    double cCalls = 0;
-    double hashNumericKeys = 0;
-    std::array<double, kEventCount> events{};
-    std::string callee;
+	/// What one bytecode instruction did during the run.
+	struct Site {
+		double count = 0;
+		double taken = 0;
+		double mispredicted = 0;
+		double subnormal = 0;
+		double slowPath = 0;
+		double allocBytes = 0;
+		double allocBlocks = 0;
+		double cCalls = 0;
+		double hashNumericKeys = 0;
+		std::array<double, kEventCount> events{};
+		std::string callee;
 
-    double event(Event E) const { return events[size_t(E)]; }
-  };
+		double event(Event E) const { return events[size_t(E)]; }
+	};
 
-  /// Sites indexed by pc (only instruction-start pcs are used).
-  using SiteTable = std::vector<Site>;
+	/// Sites indexed by pc (only instruction-start pcs are used).
+	using SiteTable = std::vector<Site>;
 
-  struct RuntimeOptions {
-    int optimizationLevel = 2;
-    bool roblox = true;
-  };
+	struct RuntimeOptions {
+		int optimizationLevel = 2;
+		bool roblox = true;
+	};
 
-  /// A module loaded by require("./Name"). Its instructions carry line numbers
-  /// shifted by index * kModuleLineStride, so reports can tell them apart.
-  struct LoadedModule {
-    std::string path;
-    std::string name;
-    std::vector<std::string> lines;
-  };
+	/// A module loaded by require("./Name"). Its instructions carry line numbers shifted by index * kModuleLineStride, so reports can tell them apart.
+	struct LoadedModule {
+		std::string path;
+		std::string name;
+		std::vector<std::string> lines;
+	};
 
-  constexpr int kModuleLineStride = 1000000;
+	constexpr int kModuleLineStride = 1000000;
 
-  /// The source annotated with the compiler's remarks (inlining, unrolling, builtins).
-  std::string compilerRemarks(std::string_view Source, const RuntimeOptions &Options);
+	/// The source annotated with the compiler's remarks (inlining, unrolling, builtins).
+	std::string compilerRemarks(std::string_view Source, const RuntimeOptions &Options);
 
-  class Runtime {
-  public:
-    Runtime(RuntimeOptions Options, std::string_view MockSource);
-    ~Runtime();
+	class Runtime {
+	public:
+		Runtime(RuntimeOptions Options, std::string_view MockSource);
+		~Runtime();
 
-    Runtime(const Runtime &) = delete;
-    Runtime &operator=(const Runtime &) = delete;
+		Runtime(const Runtime &) = delete;
+		Runtime &operator=(const Runtime &) = delete;
 
-    /// Compiles and loads \p Source. Throws std::runtime_error on errors.
-    void load(std::string_view Source, const std::string &ChunkName);
+		/// Compiles and loads \p Source. Throws std::runtime_error on errors.
+		void load(std::string_view Source, const std::string &ChunkName);
 
-    /// Every function of the loaded chunk, main chunk first.
-    const std::vector<Function> &functions() const { return Functions; }
+		/// Every function of the loaded chunk, main chunk first.
+		const std::vector<Function> &functions() const { return Functions; }
 
-    /// Modules the run loaded with require, in load order.
-    const std::vector<LoadedModule> &modules() const { return Modules; }
+		/// Modules the run loaded with require, in load order.
+		const std::vector<LoadedModule> &modules() const { return Modules; }
 
-    /// Runs the main chunk and returns the sites of every user function.
-    std::unordered_map<const Proto *, SiteTable> run();
+		/// Runs the main chunk and returns the sites of every user function.
+		std::unordered_map<const Proto *, SiteTable> run();
 
-    /// Runs the main chunk without tracing. Throws std::runtime_error on errors.
-    void execute();
+		/// Runs the main chunk without tracing. Throws std::runtime_error on errors.
+		void execute();
 
-    /// Times the function the main chunk returns, untraced: the fastest of \p Trials calls with argument \p Arg, in
-    /// seconds. The first call runs the main chunk.
-    double benchmark(int Arg, int Trials);
+		/// Times the function the main chunk returns, untraced: the fastest of \p Trials calls with argument \p Arg, in seconds. The first call runs the main chunk.
+		double benchmark(int Arg, int Trials);
 
-    /// Loads the module at \p Path (once) and pushes its result. Used by require.
-    int requireModule(lua_State *Caller, const std::string &Path);
+		/// Loads the module at \p Path (once) and pushes its result. Used by require.
+		int requireModule(lua_State *Caller, const std::string &Path);
 
-  private:
-    RuntimeOptions Options;
-    lua_State *L = nullptr;
-    lua_State *Thread = nullptr;
-    int BenchRef = -1;
-    std::vector<Function> Functions;
-    std::vector<LoadedModule> Modules;
-  };
+	private:
+		RuntimeOptions Options;
+		lua_State *L = nullptr;
+		lua_State *Thread = nullptr;
+		int BenchRef = -1;
+		std::vector<Function> Functions;
+		std::vector<LoadedModule> Modules;
+	};
 } // namespace lms

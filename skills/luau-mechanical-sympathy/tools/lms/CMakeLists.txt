@@ -9,7 +9,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(LMS_LUAU_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/.luau" CACHE PATH
-    "Luau source checkout (tested with tag 0.750)")
+		"Luau source checkout (tested with tag 0.750)")
 
 #===-----------------------------------------------------------------------===#
 # Luau
@@ -23,14 +23,14 @@ add_subdirectory("${LMS_LUAU_SOURCE}" luau EXCLUDE_FROM_ALL)
 set(LMS_LUAU_TAG "" CACHE STRING "Luau tag of LMS_LUAU_SOURCE (detected with git when empty)")
 set(LMS_LUAU_TAG_BUILT "${LMS_LUAU_TAG}")
 if(NOT LMS_LUAU_TAG_BUILT)
-  execute_process(
-    COMMAND git -C "${LMS_LUAU_SOURCE}" describe --tags --exact-match
-    OUTPUT_VARIABLE LMS_LUAU_TAG_BUILT
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    ERROR_QUIET)
+	execute_process(
+		COMMAND git -C "${LMS_LUAU_SOURCE}" describe --tags --exact-match
+		OUTPUT_VARIABLE LMS_LUAU_TAG_BUILT
+		OUTPUT_STRIP_TRAILING_WHITESPACE
+		ERROR_QUIET)
 endif()
 if(NOT LMS_LUAU_TAG_BUILT)
-  set(LMS_LUAU_TAG_BUILT "unknown")
+	set(LMS_LUAU_TAG_BUILT "unknown")
 endif()
 message(STATUS "lms ${PROJECT_VERSION} with Luau ${LMS_LUAU_TAG_BUILT}")
 
@@ -47,50 +47,50 @@ set(LMS_BYTECODE_H "${LMS_LUAU_SOURCE}/Common/include/Luau/Bytecode.h")
 set(LMS_BUILTINS "${CMAKE_CURRENT_BINARY_DIR}/BuiltinNames.cpp")
 
 add_custom_command(
-  OUTPUT "${LMS_EMBEDDED}"
-  COMMAND "${CMAKE_COMMAND}" -DMODEL=${LMS_MODEL} -DFLAGS=${LMS_FLAGS} -DANCHORS=${LMS_ANCHORS} -DMOCK=${LMS_MOCK} -DOUTPUT=${LMS_EMBEDDED}
-          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
-  DEPENDS "${LMS_MODEL}" "${LMS_FLAGS}" "${LMS_ANCHORS}" "${LMS_MOCK}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
-  VERBATIM)
+	OUTPUT "${LMS_EMBEDDED}"
+	COMMAND "${CMAKE_COMMAND}" -DMODEL=${LMS_MODEL} -DFLAGS=${LMS_FLAGS} -DANCHORS=${LMS_ANCHORS} -DMOCK=${LMS_MOCK} -DOUTPUT=${LMS_EMBEDDED}
+					-P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
+	DEPENDS "${LMS_MODEL}" "${LMS_FLAGS}" "${LMS_ANCHORS}" "${LMS_MOCK}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
+	VERBATIM)
 
 # Builtin function names, read from the Luau checkout so they follow its version.
 add_custom_command(
-  OUTPUT "${LMS_BUILTINS}"
-  COMMAND "${CMAKE_COMMAND}" -DBYTECODE_H=${LMS_BYTECODE_H} -DOUTPUT=${LMS_BUILTINS}
-          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Builtins.cmake"
-  DEPENDS "${LMS_BYTECODE_H}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Builtins.cmake"
-  VERBATIM)
+	OUTPUT "${LMS_BUILTINS}"
+	COMMAND "${CMAKE_COMMAND}" -DBYTECODE_H=${LMS_BYTECODE_H} -DOUTPUT=${LMS_BUILTINS}
+					-P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Builtins.cmake"
+	DEPENDS "${LMS_BYTECODE_H}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Builtins.cmake"
+	VERBATIM)
 
 #===-----------------------------------------------------------------------===#
 # lms
 #===-----------------------------------------------------------------------===#
 
 add_executable(lms
-  src/Main.cpp
-  src/Anchors.cpp
-  src/Bytecode.cpp
-  src/Flags.cpp
-  src/Json.cpp
-  src/Model.cpp
-  src/Provenance.cpp
-  src/Remote.cpp
-  src/Report.cpp
-  src/Runtime.cpp
-  src/Score.cpp
-  src/Simulator.cpp
-  src/Solutions.cpp
-  src/Update.cpp
-  src/Verdict.cpp
-  "${LMS_EMBEDDED}"
-  "${LMS_BUILTINS}")
+	src/Main.cpp
+	src/Anchors.cpp
+	src/Bytecode.cpp
+	src/Flags.cpp
+	src/Json.cpp
+	src/Model.cpp
+	src/Provenance.cpp
+	src/Remote.cpp
+	src/Report.cpp
+	src/Runtime.cpp
+	src/Score.cpp
+	src/Simulator.cpp
+	src/Solutions.cpp
+	src/Update.cpp
+	src/Verdict.cpp
+	"${LMS_EMBEDDED}"
+	"${LMS_BUILTINS}")
 
 target_include_directories(lms PRIVATE src "${LMS_LUAU_SOURCE}/VM/src")
 target_link_libraries(lms PRIVATE Luau.Compiler Luau.VM)
 target_compile_definitions(lms PRIVATE LMS_VERSION="${PROJECT_VERSION}" LMS_LUAU_TAG="${LMS_LUAU_TAG_BUILT}")
 
 if(MINGW)
-  target_link_options(lms PRIVATE -static)
+	target_link_options(lms PRIVATE -static)
 endif()
 if(MSVC)
-  set_property(TARGET lms PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
+	set_property(TARGET lms PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
 endif()
