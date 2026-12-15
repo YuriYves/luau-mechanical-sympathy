@@ -3,7 +3,15 @@
  "unit_ns": 1.117,
  "loadnil_isolated_ns": 1.25,
  "harness_scale": 0.8938,
- "luau": "0.750",
+ "meta": {
+  "schema_version": 1,
+  "min_lms_version": "1.0.0",
+  "luau_tag": "0.750",
+  "studio_version": "0.750",
+  "calibrated": "2026-12-14",
+  "machine": "Intel Pentium G3250 3.2 GHz, Windows 10",
+  "status": "calibrated"
+ },
  "window": 6,
  "store_forward_ns": 3.0749999999999997,
  "slow_path_ns": 25.0,

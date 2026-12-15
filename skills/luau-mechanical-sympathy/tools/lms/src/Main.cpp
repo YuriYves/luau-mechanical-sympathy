@@ -6,6 +6,7 @@
 #include "Flags.h"
 #include "Json.h"
 #include "Model.h"
+#include "Provenance.h"
 #include "Report.h"
 #include "Runtime.h"
 #include "Score.h"
@@ -36,6 +37,7 @@ namespace {
     bytecode FILE    bytecode per source line with execution counts
     remarks FILE     source with the compiler's remarks: what was inlined, unrolled, made a builtin
     solutions        the skill's catalog of solutions: list, get ID, check (lms solutions help)
+    --version        lms, the Luau it runs and the Luau the model was calibrated on
 
   options:
     -O0 | -O1 | -O2  optimization level (default -O2, as Roblox)
@@ -163,6 +165,7 @@ namespace {
       json::Value Out = json::Value::makeObject();
       Out.set("unit", json::Value::makeString("VM cycle = LOADNIL"));
       Out.set("unit_ns", json::Value::makeNumber(M.unitNs));
+      Out.set("provenance", provenanceToJson(M));
       json::Value &Results = Out.set("files", json::Value::makeObject());
       for (const ScoredFile &F : Files)
         Results.set(F.path, scoreToJson(M, F.score, O.report));
@@ -171,6 +174,7 @@ namespace {
       std::printf("%s\n", json::dump(Out, 1).c_str());
       return 0;
     }
+    printProvenanceWarnings(M);
     printScores(M, Files, O.report);
     if (WithVerdict)
       printVerdict(V, Files[0].path, Files[1].path);
@@ -217,10 +221,18 @@ int main(int Argc, char **Argv) {
       return runBytecode(O);
     if (O.command == "remarks")
       return runRemarks(O);
-    if (O.command != "score" && O.command != "compare")
+    bool IsVersion = O.command == "--version" || O.command == "version";
+    if (!IsVersion && O.command != "score" && O.command != "compare")
       throw std::runtime_error("unknown command " + O.command);
     std::string ModelText = O.modelPath.empty() ? std::string(embeddedModel()) : readFile(O.modelPath);
     Model M = Model::load(ModelText, O.alloc);
+    if (IsVersion) {
+      if (O.json)
+        std::printf("%s\n", json::dump(provenanceToJson(M), 1).c_str());
+      else
+        printVersion(M);
+      return 0;
+    }
     return runScore(O, M);
   } catch (const std::exception &E) {
     std::fprintf(stderr, "lms: %s\n", E.what());

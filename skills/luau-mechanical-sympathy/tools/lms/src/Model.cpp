@@ -4,6 +4,7 @@
 
 #include "Model.h"
 #include "Json.h"
+#include "Provenance.h"
 
 #include <stdexcept>
 
@@ -25,6 +26,11 @@ namespace lms {
         if (V.isNumber())
           Table.set(Name, V.number);
       return Table;
+    }
+
+    std::string stringOr(const json::Value &Object, std::string_view Key) {
+      const json::Value *V = Object.find(Key);
+      return V && V->kind == json::Value::Kind::String ? V->string : std::string();
     }
 
     PerCategory<double> readPerCategory(const json::Value &Object) {
@@ -68,6 +74,23 @@ namespace lms {
   Model Model::load(std::string_view Text, AllocMode Mode) {
     json::Value Doc = json::parse(Text);
     Model M;
+    // A model without "meta" predates provenance: it loads, and provenanceWarnings says so.
+    if (const json::Value *Meta = Doc.find("meta")) {
+      M.meta.schemaVersion = int(Meta->numberOr("schema_version", 0));
+      M.meta.minLmsVersion = stringOr(*Meta, "min_lms_version");
+      M.meta.luauTag = stringOr(*Meta, "luau_tag");
+      M.meta.studioVersion = stringOr(*Meta, "studio_version");
+      M.meta.calibrated = stringOr(*Meta, "calibrated");
+      M.meta.machine = stringOr(*Meta, "machine");
+      M.meta.status = stringOr(*Meta, "status");
+    }
+    if (M.meta.schemaVersion > kModelSchemaVersion)
+      throw std::runtime_error("model.json has schema " + std::to_string(M.meta.schemaVersion) +
+                               " and this lms reads up to schema " + std::to_string(kModelSchemaVersion) +
+                               ": update lms");
+    if (!M.meta.minLmsVersion.empty() && compareVersions(kLmsVersion, M.meta.minLmsVersion) < 0)
+      throw std::runtime_error("model.json needs lms " + M.meta.minLmsVersion + " or newer, this is lms " +
+                               kLmsVersion + ": update lms");
     M.unitNs = require(Doc, "unit_ns").number;
     M.window = int(require(Doc, "window").number);
     M.storeForwardNs = Doc.numberOr("store_forward_ns", 0.0);

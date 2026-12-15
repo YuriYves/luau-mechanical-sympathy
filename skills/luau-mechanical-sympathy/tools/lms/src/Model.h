@@ -56,7 +56,19 @@ namespace lms {
 
   enum class AllocMode { Gc, NoGc };
 
+  /// The "meta" block of model.json: what the model was calibrated on.
+  struct ModelMeta {
+    int schemaVersion = 0;
+    std::string minLmsVersion;
+    std::string luauTag;
+    std::string studioVersion;
+    std::string calibrated;
+    std::string machine;
+    std::string status;
+  };
+
   struct Model {
+    ModelMeta meta;
     double unitNs = 1.0;
     int window = 6;
     double storeForwardNs = 0.0;

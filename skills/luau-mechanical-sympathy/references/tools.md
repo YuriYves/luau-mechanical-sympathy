@@ -10,11 +10,12 @@ lms bytecode FILE      bytecode per source line with execution counts
 lms remarks FILE       the source with the compiler's notes: inlined calls, unrolled loops, builtins
 lms trace FILE         per-instruction execution facts as JSON
 lms solutions ...      the skill's catalog of tested solutions (see below)
+lms --version          lms, the Luau it runs, and the Luau the model was calibrated on
 ```
 Useful options:
 - `--per N`: the file calls the code under test N times. The report then gives the cost per call and its share of a frame. This is the quickest way to answer "is this worth optimizing at all".
 - `--hz H`: frame rate for that share (default 60).
-- `--json`: machine-readable output.
+- `--json`: machine-readable output. It includes a `provenance` object with the same versions as `--version`, `tags_behind` and `warnings`.
 - `--plain`: plain Luau, without the Roblox globals.
 - `--nogc`: price allocation as a short benchmark sees it, without the collector's later work.
 - `--static --trip N`: do not run the file and assume every loop runs N times. Much less accurate. Use it only when the code cannot run even with the mock.
@@ -54,6 +55,7 @@ Setup code is priced too. Keep it small next to the workload, or run the workloa
 ### Limits
 
 - It models the interpreter. `--!native` code is not modeled.
+- The model is calibrated on one Luau release. When lms runs a newer one, or the model is marked anything but `calibrated`, it prints a warning (and fills `warnings` in `--json`). Rankings between versions of the same code usually survive a few releases; absolute times are approximate until the model is recalibrated.
 - Costs were measured on a Haswell Pentium in Studio. On other desktop CPUs the absolute numbers shift and the ranking of versions mostly holds. On phones, and under native code, rankings can change; confirm there when it matters.
 - It prices instructions; it does not model the CPU cache. Layout effects that only appear when data outgrows the cache (SoA against AoS at 65,536 entities) need `Bench`.
 - API members that were never measured get an average price. Physics, replication, rendering and property-changed events are not simulated.

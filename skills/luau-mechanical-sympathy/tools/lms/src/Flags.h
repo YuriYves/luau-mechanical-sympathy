@@ -14,6 +14,9 @@
 #include <cstring>
 
 namespace lms {
+  /// The Luau release whose Studio flag values the list below was read for.
+  inline constexpr const char *kStudioFlagsLuauTag = "0.750";
+
   inline constexpr const char *kStudioFlags[] = {
       "LuauBufferCage",
       "LuauCompileConstantModelIife",

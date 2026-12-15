@@ -3,7 +3,7 @@
 #===-----------------------------------------------------------------------===#
 
 cmake_minimum_required(VERSION 3.16)
-project(lms LANGUAGES CXX)
+project(lms VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,6 +18,21 @@ set(LMS_LUAU_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/.luau" CACHE PATH
 set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
 set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${LMS_LUAU_SOURCE}" luau EXCLUDE_FROM_ALL)
+
+# The Luau tag lms reports and checks the model against: the checkout's tag, or LMS_LUAU_TAG when set.
+set(LMS_LUAU_TAG "" CACHE STRING "Luau tag of LMS_LUAU_SOURCE (detected with git when empty)")
+set(LMS_LUAU_TAG_BUILT "${LMS_LUAU_TAG}")
+if(NOT LMS_LUAU_TAG_BUILT)
+  execute_process(
+    COMMAND git -C "${LMS_LUAU_SOURCE}" describe --tags --exact-match
+    OUTPUT_VARIABLE LMS_LUAU_TAG_BUILT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+endif()
+if(NOT LMS_LUAU_TAG_BUILT)
+  set(LMS_LUAU_TAG_BUILT "unknown")
+endif()
+message(STATUS "lms ${PROJECT_VERSION} with Luau ${LMS_LUAU_TAG_BUILT}")
 
 #===-----------------------------------------------------------------------===#
 # Embedded data
@@ -43,6 +58,7 @@ add_executable(lms
   src/Bytecode.cpp
   src/Json.cpp
   src/Model.cpp
+  src/Provenance.cpp
   src/Report.cpp
   src/Runtime.cpp
   src/Score.cpp
@@ -53,6 +69,7 @@ add_executable(lms
 
 target_include_directories(lms PRIVATE src "${LMS_LUAU_SOURCE}/VM/src")
 target_link_libraries(lms PRIVATE Luau.Compiler Luau.VM)
+target_compile_definitions(lms PRIVATE LMS_VERSION="${PROJECT_VERSION}" LMS_LUAU_TAG="${LMS_LUAU_TAG_BUILT}")
 
 if(MINGW)
   target_link_options(lms PRIVATE -static)
