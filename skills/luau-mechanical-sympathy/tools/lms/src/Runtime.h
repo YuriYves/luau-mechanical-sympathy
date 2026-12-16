@@ -38,6 +38,35 @@ namespace lms {
 
 	const char *eventName(Event E);
 
+	/// The work of building strings, each with a cost of its own in the model ("strings" in model.json). Luau copies the pieces, hashes the result and looks it up among the interned strings.
+	enum class StringWork {
+		/// Pieces of a CONCAT.
+		Piece,
+		/// Bytes hashed one at a time: a whole string under 32 bytes, the last 20 to 31 of a longer one.
+		Byte,
+		/// 12-byte blocks hashed at once, in strings of 32 bytes or more.
+		Block,
+		/// Numbers a CONCAT converts to strings, which are hashed and looked up too.
+		Number,
+		/// The extra for a converted number that is not an integer, anywhere.
+		Fraction,
+		/// string.format calls, which string interpolation compiles to, the numbers they insert as they are, and the values they print: %f, %e and %g apart from %d, %x and the rest, which are much cheaper.
+		Format,
+		FormatNumber,
+		FormatInteger,
+		FormatFloat,
+		/// table.concat calls, and the numbers among the elements.
+		Join,
+		JoinNumber,
+		/// Strings either function copies to its buffer: inserted strings, elements and separators.
+		Copy,
+		Count
+	};
+
+	constexpr size_t kStringWorkCount = size_t(StringWork::Count);
+
+	const char *stringWorkName(StringWork W);
+
 	/// What one bytecode instruction did during the run.
 	struct Site {
 		double count = 0;
@@ -50,9 +79,11 @@ namespace lms {
 		double cCalls = 0;
 		double hashNumericKeys = 0;
 		std::array<double, kEventCount> events{};
+		std::array<double, kStringWorkCount> strings{};
 		std::string callee;
 
 		double event(Event E) const { return events[size_t(E)]; }
+		double work(StringWork W) const { return strings[size_t(W)]; }
 	};
 
 	/// Sites indexed by pc (only instruction-start pcs are used).

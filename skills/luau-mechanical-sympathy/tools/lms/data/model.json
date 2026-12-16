@@ -5,7 +5,7 @@
  "harness_scale": 0.8938,
  "meta": {
   "schema_version": 2,
-  "min_lms_version": "1.1.0",
+  "min_lms_version": "1.4.0",
   "luau_tag": "0.750",
   "studio_version": "0.750",
   "calibrated": "2026-12-14",
@@ -258,8 +258,8 @@
    0.0
   ],
   "CONCAT": [
-   32.152,
-   32.152,
+   13.66,
+   13.66,
    0.0
   ],
   "JUMP": [
@@ -3032,13 +3032,26 @@
   "POWK_2": 2.557,
   "POWK_0.5": 3.939,
   "POWK_3": 3.577,
-  "CONCAT_PER_EXTRA_PART": 5.809,
   "FORGLOOP_IPAIRS": 4.695,
   "FORGLOOP_PAIRS": 4.902,
   "JUMPIF_TAKEN": 3.002,
   "JUMPIFNOT_TAKEN": 3.476,
   "JUMPIFNOTLT_TAKEN": 3.335,
   "JUMPIFNOTEQ_TAKEN": 4.001
+ },
+ "strings": {
+  "piece": 3.77,
+  "byte": 1.633,
+  "block": 3.575,
+  "number": 40.657,
+  "fraction": 30.581,
+  "format": 49.044,
+  "format_number": 20.837,
+  "format_integer": 116.741,
+  "format_float": 394.601,
+  "join": 26.352,
+  "join_number": 47.355,
+  "copy": 5.684
  },
  "api": {
   "get": {

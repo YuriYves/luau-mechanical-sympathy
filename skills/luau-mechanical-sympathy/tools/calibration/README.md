@@ -25,8 +25,9 @@ Measure in a blank place, never in one other people are editing. Everything belo
 3. `python suite.py solve` fits a cost per opcode and writes `data/opcode_costs.json`. Check the residuals it prints: a test off by more than 5% usually means a composition changed.
 4. `python cases.py studio real` and `python cases.py studio roblox` write two scripts that time the validation suites. Run each in Studio a few times and append the output lines to `data/studio_realcases.txt` (as `O2med:`) and `data/studio_robloxcases.txt` (as `O2p1:`, `O2p2:` and so on).
 5. Update `META` in `model.py` (Luau tag, Studio version, date), then `python model.py` and rebuild `lms`.
-6. `python validate.py --calibrate` compares `lms` with the suites and recalibrates the verdict of `lms compare`. Then `python model.py` again and rebuild.
-7. `python costs.py` regenerates `references/costs.md`.
+6. `python strings.py studio` prints the script that times string building (`..`, `string.format`, `table.concat`) by length, pieces and numbers. Save its `S:` lines to `data/studio_strings.txt`, then `python strings.py solve`, `python model.py`, rebuild `lms` and `python strings.py check`. The fit takes the other costs as given, so it comes after them.
+7. `python validate.py --calibrate` compares `lms` with the suites and recalibrates the verdict of `lms compare`. Then `python model.py` again and rebuild.
+8. `python costs.py` regenerates `references/costs.md`.
 
 ## What is fixed
 

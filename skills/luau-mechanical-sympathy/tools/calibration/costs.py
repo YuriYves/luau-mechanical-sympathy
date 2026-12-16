@@ -1,4 +1,4 @@
-"""Write references/costs.md from the measured data: the opcode table, the Roblox API table and the runtime
+"""Write references/costs.md from the measured data: the opcode table, the Roblox API table, string building and the runtime
 penalties, in VM cycles (1 VM cycle = LOADNIL timed alone).
 
 usage: python costs.py
@@ -25,6 +25,23 @@ PENALTIES = [
 	("mispredicted branch", 13.0),
 	("subnormal float operand", 55.0),
 	("Lua call inside a real loop (CALL + RETURN)", 19.0),
+	]
+
+
+STRING_STEPS = [
+	("one `..` expression, however many pieces", "base"),
+	("each piece", "piece"),
+	("hashing the result, per byte, when it is under 32 bytes", "byte"),
+	("hashing a longer result, per 12 bytes (the last 20 to 31 go byte by byte)", "block"),
+	("a number among the pieces, before hashing it", "number"),
+	("a number that is not an integer, extra", "fraction"),
+	("one `string.format` or interpolated string", "format"),
+	("a number inserted with `{n}`, `%s` or `%*`", "format_number"),
+	("a value printed with `%d`, `%x`, `%c`", "format_integer"),
+	("a value printed with `%f`, `%g`, `%e`", "format_float"),
+	("one `table.concat`", "join"),
+	("a number in the table, before hashing it", "join_number"),
+	("each string copied by `string.format` or `table.concat`, separators included", "copy"),
 	]
 
 
@@ -73,6 +90,13 @@ out += ["", "## Roblox API", "", "Per operation on Instances outside the DataMod
 	"| Operation | DUR. (≤) | VM Cycles |", "| :-- | --: | --: |"]
 for k, v in sorted(api_costs().items(), key=lambda kv: kv[1]):
 	out.append(f"| `{k}` | {v:.2f} ns | {v / UNIT_RAW:.1f} |")
+
+strings = json.load(open(common.data("strings.json")))
+out += ["", "## Building strings", "",
+	f"What each step of building a string costs, fitted on 43 loops timed in Studio and already in the scale of real code (hence {MODEL['unit_ns']} ns per cycle). They add up: `'item' .. i` with a 2-digit number is one `..`, two pieces, one number and 8 bytes hashed (the number's 2 and the result's 6). Allocating the string, when it did not exist yet, comes on top.",
+	"| Step | Extra | VM Cycles |", "| :-- | --: | --: |"]
+for name, key in STRING_STEPS:
+	out.append(f"| {name} | {strings[key]:.1f} ns | {strings[key] / MODEL['unit_ns']:.1f} |")
 
 out += ["", "## Runtime penalties", "", "Costs the bytecode does not show. `lms` detects them while it runs the code.",
 	"| Event | Extra | VM Cycles |", "| :-- | --: | --: |"]

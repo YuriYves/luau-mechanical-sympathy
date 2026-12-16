@@ -11,6 +11,7 @@
 #include "lualib.h"
 
 #include "lfunc.h"
+#include "lnumutils.h"
 #include "lobject.h"
 #include "lstate.h"
 #include "lstring.h"
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cctype>
 #include <cfloat>
 #include <cmath>
 #include <cstdlib>
@@ -27,12 +29,16 @@
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace lms {
 	namespace {
 		constexpr const char *kEventNames[kEventCount] = {"index_table", "index_fn",   "key_miss",  "vector_prop",
 			"len_string",  "api_get",    "api_set",   "api_call",
 			"api_arith",   "mock_call",  "cframe_get", "api_arith_v"};
+
+		constexpr const char *kStringWorkNames[kStringWorkCount] = {"piece", "byte", "block", "number", "fraction", "format",
+			"format_number", "format_integer", "format_float", "join", "join_number", "copy"};
 
 		constexpr const char *kMockChunk = "=lms_roblox";
 		constexpr int kHistoryBits = 14;
@@ -53,6 +59,11 @@ namespace lms {
 			LuaTable *growthTable = nullptr;
 			int growthOldSize = 0;
 			double growthGross = 0;
+
+			// The string a string.format or table.concat call returns is hashed into the site of the call, at the step after it.
+			Site *resultSite = nullptr;
+			int resultRegister = 0;
+			CallInfo *resultCall = nullptr;
 
 			const Proto *branchProto = nullptr;
 			int branchPc = -1;
@@ -219,6 +230,82 @@ namespace lms {
 			}
 		}
 
+		void add(Site &S, StringWork W, double N = 1) { S.strings[size_t(W)] += N; }
+
+		/// The bytes luaS_hash reads for a string of \p Length bytes.
+		void addHash(Site &S, size_t Length) {
+			size_t Blocks = Length >= 32 ? (Length - 32) / 12 + 1 : 0;
+			add(S, StringWork::Block, double(Blocks));
+			add(S, StringWork::Byte, double(Length - Blocks * 12));
+		}
+
+		/// Counts the conversion of number \p V and returns its length as a string.
+		size_t addNumber(Site &S, const TValue *V, StringWork Kind) {
+			char Buffer[LUAI_MAXNUM2STR];
+			add(S, Kind);
+			if (nvalue(V) != std::floor(nvalue(V)))
+				add(S, StringWork::Fraction);
+			return size_t(luai_num2str(Buffer, nvalue(V)) - Buffer);
+		}
+
+		/// What luaV_concat is about to do with the registers [First, Last]. A piece that is neither a string nor a number goes to a __concat metamethod and is left out.
+		void measureConcat(Site &S, const TValue *First, const TValue *Last) {
+			size_t Length = 0;
+			for (const TValue *V = First; V <= Last; ++V) {
+				if (ttisstring(V)) {
+					Length += tsvalue(V)->len;
+				} else if (ttisnumber(V)) {
+					size_t Digits = addNumber(S, V, StringWork::Number);
+					addHash(S, Digits);
+					Length += Digits;
+				} else {
+					continue;
+				}
+				add(S, StringWork::Piece);
+			}
+			addHash(S, Length);
+		}
+
+		/// What string.format is about to do with its arguments [First, Last). The result is hashed after the call.
+		void measureFormat(Site &S, const TValue *First, const TValue *Last) {
+			add(S, StringWork::Format);
+			const char *At = svalue(First), *End = At + tsvalue(First)->len;
+			const TValue *Argument = First + 1;
+			for (; At < End; ++At) {
+				if (*At != '%')
+					continue;
+				if (++At < End && *At == '%')
+					continue;
+				bool Plain = At < End && (*At == '*' || *At == 's');
+				while (At < End && !std::isalpha(static_cast<unsigned char>(*At)) && *At != '*')
+					++At;
+				if (Argument >= Last)
+					return;
+				if (!Plain)
+					add(S, At < End && std::strchr("eEfgG", *At) ? StringWork::FormatFloat : StringWork::FormatInteger);
+				else if (ttisnumber(Argument))
+					addNumber(S, Argument, StringWork::FormatNumber);
+				else
+					add(S, StringWork::Copy);
+				++Argument;
+			}
+		}
+
+		/// What table.concat is about to do with its arguments [First, Last). The result is hashed after the call.
+		void measureJoin(Site &S, const TValue *First, const TValue *Last) {
+			LuaTable *T = hvalue(First);
+			auto Integer = [&](int K, int Default) { return First + K < Last && ttisnumber(First + K) ? int(nvalue(First + K)) : Default; };
+			int From = Integer(2, 1), To = Integer(3, luaH_getn(T));
+			bool Separated = First + 1 < Last && ttisstring(First + 1) && tsvalue(First + 1)->len > 0;
+			add(S, StringWork::Join);
+			for (int K = From; K <= To; ++K) {
+				const TValue *V = luaH_getnum(T, K);
+				add(S, StringWork::Copy, Separated && K < To ? 2 : 1);
+				if (ttisnumber(V))
+					addHash(S, addNumber(S, V, StringWork::JoinNumber));
+			}
+		}
+
 		//===----------------------------------------------------------------------===//
 		// VM callbacks
 		//===----------------------------------------------------------------------===//
@@ -257,6 +344,9 @@ namespace lms {
 			Tracer &T = *tracerOf(L);
 			settleGrowth(T);
 			CallInfo *Ci = L->ci;
+			if (Site *Built = std::exchange(T.resultSite, nullptr))
+				if (const TValue *Result = L->base + T.resultRegister; Ci == T.resultCall && ttisstring(Result))
+					addHash(*Built, tsvalue(Result)->len);
 			Proto *P = Ci->p;
 			if (!P || !Ci->savedpc)
 				return;
@@ -327,6 +417,9 @@ namespace lms {
 			case LOP_SETTABLEN:
 				classifyIndex(L, P, Pc, Op, S, Base + B, Base + C, C);
 				break;
+			case LOP_CONCAT:
+				measureConcat(S, Base + B, Base + C);
+				break;
 			case LOP_LENGTH:
 				if (ttisstring(Base + B))
 					bump(S, Event::LengthString);
@@ -340,6 +433,16 @@ namespace lms {
 				if (Cl->isC) {
 					S.cCalls += 1;
 					S.callee = Cl->c.debugname ? getstr(Cl->c.debugname) : "?";
+					const TValue *First = Callee + 1, *Last = B ? Callee + B : L->top;
+					if (First < Last && S.callee == "format" && ttisstring(First)) {
+						measureFormat(S, First, Last);
+						T.resultSite = &S;
+					} else if (First < Last && S.callee == "concat" && ttistable(First)) {
+						measureJoin(S, First, Last);
+						T.resultSite = &S;
+					}
+					T.resultRegister = A;
+					T.resultCall = Ci;
 				} else if (isMockProto(Cl->l.p)) {
 					bump(S, Event::MockCall);
 					S.callee = Cl->l.p->debugname ? getstr(Cl->l.p->debugname) : "?";
@@ -453,6 +556,8 @@ namespace lms {
 	} // namespace
 
 	const char *eventName(Event E) { return kEventNames[size_t(E)]; }
+
+	const char *stringWorkName(StringWork W) { return kStringWorkNames[size_t(W)]; }
 
 	//===----------------------------------------------------------------------===//
 	// Runtime

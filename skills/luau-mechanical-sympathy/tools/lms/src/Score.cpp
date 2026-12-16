@@ -198,14 +198,15 @@ namespace lms {
 
 				if (Fallback[K])
 					charge(I, Count * M.op(OpName, OpName).issue, Category::Calls);
-				if (S.cCalls != 0.0) {
+				// string.format and table.concat are priced by what they build.
+				bool Builds = Op == LOP_CONCAT || S.work(StringWork::Format) != 0.0 || S.work(StringWork::Join) != 0.0;
+				if (Builds)
+					scoreStrings(I, S);
+				if (S.cCalls != 0.0 && !Builds) {
 					double Each = M.cfunctions.get(S.callee);
 					charge(I, S.cCalls * Each, Category::Calls, Each > 50 ? "ccall" : nullptr,
 						"C function " + S.callee + " x" + formatCount(S.cCalls));
 				}
-				if (Op == LOP_CONCAT)
-					charge(I, Count * std::max(I.c - I.b + 1 - 2, 0) * M.variants.get("CONCAT_PER_EXTRA_PART"),
-						Category::VmIssue);
 				if ((Op == LOP_JUMPIF || Op == LOP_JUMPIFNOT || Op == LOP_JUMPIFNOTLT || Op == LOP_JUMPIFNOTEQ) &&
 						S.taken != 0.0) {
 					std::string Key = OpName + "_TAKEN";
@@ -230,6 +231,26 @@ namespace lms {
 				scoreRobloxApi(I, S, Name, StandaloneCall);
 				if (Op == LOP_GETGLOBAL || Op == LOP_SETGLOBAL)
 					Out.flags.push_back(Flag{"global", I.line, OpName, "global access (use a local / GETIMPORT)", 0.0});
+			}
+
+			void scoreStrings(const Instr &I, const Site &S) {
+				std::array<double, kStringWorkCount> Work = S.strings;
+				auto At = [&](StringWork W) -> double & { return Work[size_t(W)]; };
+				if (IsStatic) {
+					// Nothing ran: the pieces are in the instruction, and the result is taken as a 16-byte string without numbers.
+					At(StringWork::Piece) = S.count * (I.c - I.b + 1);
+					At(StringWork::Byte) = S.count * 16;
+				}
+				double Ns = 0.0;
+				for (size_t W = 0; W < kStringWorkCount; ++W)
+					if (Work[W] != 0.0)
+						Ns += Work[W] * M.strings.get(stringWorkName(StringWork(W)));
+				double Numbers = At(StringWork::Number) + At(StringWork::FormatNumber) + At(StringWork::FormatInteger) +
+					At(StringWork::FormatFloat) + At(StringWork::JoinNumber);
+				char Buf[128];
+				std::snprintf(Buf, sizeof(Buf), "%s: %.0f bytes hashed, %.3g numbers converted, on average", modelOp(I.op) == LOP_CONCAT ? ".." : S.callee.c_str(),
+					(At(StringWork::Byte) + 12 * At(StringWork::Block)) / S.count, Numbers / S.count);
+				charge(I, Ns, Category::Strings, Ns > 50 * S.count ? "string" : nullptr, Buf);
 			}
 
 			void scoreAllocation(const Instr &I, const Site &S) {

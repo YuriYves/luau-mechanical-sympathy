@@ -111,6 +111,7 @@ namespace lms {
 		M.cfunctions = readTable(require(Doc, "cfunctions"));
 		M.events = readTable(require(Doc, "events"));
 		M.variants = readTable(require(Doc, "variants"));
+		M.strings = readTable(require(Doc, "strings"));
 
 		const json::Value &Api = require(Doc, "api");
 		M.api.get = readTable(require(Api, "get"));

@@ -96,6 +96,8 @@ namespace lms {
 		CostTable cfunctions;
 		CostTable events;
 		CostTable variants;
+		/// ns per StringWork. The fixed cost of a CONCAT is in ops.
+		CostTable strings;
 		ApiCosts api;
 		VerdictParams verdict;
 

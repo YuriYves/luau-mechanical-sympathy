@@ -201,6 +201,25 @@ Per operation on Instances outside the DataModel, in Edit mode, including the by
 | `Instance.new Part` | 2614.87 ns | 2091.5 |
 | `Clone part` | 19542.42 ns | 15630.8 |
 
+## Building strings
+
+What each step of building a string costs, fitted on 43 loops timed in Studio and already in the scale of real code (hence 1.117 ns per cycle). They add up: `'item' .. i` with a 2-digit number is one `..`, two pieces, one number and 8 bytes hashed (the number's 2 and the result's 6). Allocating the string, when it did not exist yet, comes on top.
+| Step | Extra | VM Cycles |
+| :-- | --: | --: |
+| one `..` expression, however many pieces | 13.7 ns | 12.2 |
+| each piece | 3.8 ns | 3.4 |
+| hashing the result, per byte, when it is under 32 bytes | 1.6 ns | 1.5 |
+| hashing a longer result, per 12 bytes (the last 20 to 31 go byte by byte) | 3.6 ns | 3.2 |
+| a number among the pieces, before hashing it | 40.7 ns | 36.4 |
+| a number that is not an integer, extra | 30.6 ns | 27.4 |
+| one `string.format` or interpolated string | 49.0 ns | 43.9 |
+| a number inserted with `{n}`, `%s` or `%*` | 20.8 ns | 18.7 |
+| a value printed with `%d`, `%x`, `%c` | 116.7 ns | 104.5 |
+| a value printed with `%f`, `%g`, `%e` | 394.6 ns | 353.3 |
+| one `table.concat` | 26.4 ns | 23.6 |
+| a number in the table, before hashing it | 47.4 ns | 42.4 |
+| each string copied by `string.format` or `table.concat`, separators included | 5.7 ns | 5.1 |
+
 ## Runtime penalties
 
 Costs the bytecode does not show. `lms` detects them while it runs the code.

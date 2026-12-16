@@ -144,6 +144,9 @@ namespace lms {
 				for (size_t E = 0; E < kEventCount; ++E)
 					if (S.events[E] != 0.0)
 						Events.set(eventName(Event(E)), Value::makeNumber(S.events[E]));
+				for (size_t W = 0; W < kStringWorkCount; ++W)
+					if (S.strings[W] != 0.0)
+						Events.set(stringWorkName(StringWork(W)), Value::makeNumber(S.strings[W]));
 				Row.push(std::move(Events));
 				Rows.push(std::move(Row));
 			}

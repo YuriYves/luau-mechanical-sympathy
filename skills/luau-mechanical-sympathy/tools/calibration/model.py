@@ -4,6 +4,7 @@ Inputs, all measured in Roblox Studio on the calibration machine:
   data/opcode_costs.json   cost per opcode and variant (suite.py solve)
   data/studio_api.txt      Roblox API costs, ns per body copy
   data/simulator.json      the simulator's fitted issue costs, latencies and window
+  data/strings.json        string building by length, pieces and numbers (strings.py solve)
   data/verdict.json        the verdict's uncertainty multiplier (validate.py --calibrate)
 The opcode costs come from a later Studio session than the simulator fit, so they are rescaled to the fit's
 session by the median ratio over opcodes both measured. Unit: 1 VM cycle = LOADNIL, the cheapest bytecode.
@@ -18,7 +19,7 @@ import common
 # Provenance written into model.json (see lms --version). Update it with each calibration.
 META = {
 	"schema_version": 2,
-	"min_lms_version": "1.1.0",
+	"min_lms_version": "1.4.0",
 	"luau_tag": "0.750",
 	"studio_version": "0.750",
 	"calibrated": "2026-12-14",
@@ -28,6 +29,8 @@ META = {
 
 oc = json.load(open(common.data("opcode_costs.json")))["cost_ns"]
 fit = json.load(open(common.data("simulator.json")))
+# Fitted against whole loops and already in their scale, so without S(): strings.py solve.
+strings = json.load(open(common.data("strings.json")))
 
 SHARED_OPS = ["MOVE", "LOADN", "LOADK", "ADD", "SUB", "MUL", "ADDK", "SUBK", "MULK", "MINUS", "SUBRK",
 	"GETTABLEN", "SETTABLEN", "GETTABLEKS", "SETTABLEKS", "GETTABLE", "SETTABLE"]
@@ -74,7 +77,7 @@ ops = {
 	"DIVK": S(oc["DIVK"]), "MODK": S(oc["MODK"]), "IDIVK": S(oc["IDIVK"]), "POWK": S(oc["POWK[^3]"]),
 	"SUBRK": S(oc["SUBRK"]), "DIVRK": S(oc["DIVRK"]), "MINUS": S(oc["MINUS"]), "NOT": S(oc["NOT"]),
 	"AND": S(oc["AND"]), "OR": S(oc["OR"]), "ANDK": S(oc["ANDK"]), "ORK": S(oc["ORK"]),
-	"CONCAT": S(oc["CONCAT[2 short]"]),
+	"CONCAT": strings["base"],
 	# control flow (not-taken costs; taken variants below)
 	"JUMP": S(oc["JUMP"]), "JUMPX": S(oc["JUMP"]), "JUMPBACK": S(oc["JUMPBACK"]),
 	"JUMPIF": S(oc["JUMPIF"]), "JUMPIFNOT": S(oc["JUMPIFNOT"]), "JUMPIFEQ": S(oc["x=(a==b) JUMPIFEQ+LOADB"] - oc["LOADB"] / 2),
@@ -98,7 +101,6 @@ ops["FASTPCALL"] = round(S(oc["pcall(f0) total"]) - ops["RETURN"], 3)
 variants = {
 	"POWK_GENERIC": S((oc["POWK[^1.7 generic]"] + oc["POWK[^4 generic]"]) / 2),  # exponent not 2, 0.5 or 3
 	"POWK_2": S(oc["POWK[^2]"]), "POWK_0.5": S(oc["POWK[^0.5]"]), "POWK_3": S(oc["POWK[^3]"]),
-	"CONCAT_PER_EXTRA_PART": S((oc["CONCAT[14 parts, 35 chars]"] - oc["CONCAT[2 short]"]) / 12),
 	"FORGLOOP_IPAIRS": S(oc["FORGLOOP[ipairs]"]), "FORGLOOP_PAIRS": S(oc["FORGLOOP[pairs]"]),
 	"JUMPIF_TAKEN": S(oc["JUMPIF[taken]"]), "JUMPIFNOT_TAKEN": S(oc["JUMPIFNOT[taken]"]),
 	"JUMPIFNOTLT_TAKEN": S(oc["JUMPIFNOTLT[taken]"]), "JUMPIFNOTEQ_TAKEN": S(oc["JUMPIFNOTEQ[taken]"]),
@@ -220,7 +222,7 @@ def main(argv):
 	anchored = json.load(open(argv[argv.index("--anchors") + 1])) if "--anchors" in argv else None
 	if anchored:
 		# A Luau release rescaled from the anchors (lms anchors fit --json): category factors on top of the costs calibrated on META's Luau version, which an older lms would ignore.
-		meta.update(status="anchored", min_lms_version="1.3.0", luau_tag=anchored["luau_tag"],
+		meta.update(status="anchored", luau_tag=anchored["luau_tag"],
 			studio_version=anchored["studio_version"],
 			anchored=f"{date.today().isoformat()}, {len(anchored['anchors'])} anchors in Studio "
 			f"{anchored['studio_version']}, costs calibrated on Luau {META['luau_tag']}")
@@ -247,6 +249,7 @@ def main(argv):
 		"cfunctions": cfun,
 		"events": events,
 		"variants": variants,
+		"strings": {k: v for k, v in strings.items() if k != "base"},
 		"api": {k: v for k, v in api_cat.items() if k != "_note"},
 		"signals": sorted(SIGNALS),
 		**({"category_scale": {k: round(v, 4) for k, v in anchored["category_scale"].items()}} if anchored else {}),
