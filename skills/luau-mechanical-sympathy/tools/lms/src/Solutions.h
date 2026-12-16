@@ -13,8 +13,15 @@ namespace lms {
 		/// Runs `lms solutions ...`; Argv[1] is "solutions".
 		int runSolutions(int Argc, char **Argv);
 
-		/// The catalog, one entry per solution that matches any of \p Words (all of them without words), best matches first.
-		std::string solutionsText(const std::vector<std::string> &Words);
+		struct SolutionEntry {
+			std::string id;
+			std::string title;
+			std::string summary;
+			std::vector<std::string> tags;
+		};
+
+		/// The solutions that match any of \p Words (all of them without words), best matches first.
+		std::vector<SolutionEntry> findSolutions(const std::vector<std::string> &Words);
 
 		/// One solution: \p Part is "doc", "code", or "" for both.
 		std::string solutionText(const std::string &Id, const std::string &Part);

@@ -548,7 +548,7 @@ namespace lms {
 		}
 	} // namespace
 
-	std::string solutionsText(const std::vector<std::string> &Words) {
+	std::vector<SolutionEntry> findSolutions(const std::vector<std::string> &Words) {
 		std::vector<Solution> All = loadAll(localSolutions());
 		std::vector<std::pair<int, const Solution *>> Found;
 		for (const Solution &S : All) {
@@ -562,9 +562,9 @@ namespace lms {
 				Found.emplace_back(-Hits, &S);
 		}
 		std::stable_sort(Found.begin(), Found.end(), [](const auto &A, const auto &B) { return A.first < B.first; });
-		std::string Out;
+		std::vector<SolutionEntry> Out;
 		for (const auto &[Hits, S] : Found)
-			Out += S->id() + ": " + S->get("summary") + " [" + join(S->tags, ", ") + "]\n";
+			Out.push_back({S->id(), S->get("title"), S->get("summary"), S->tags});
 		return Out;
 	}
 

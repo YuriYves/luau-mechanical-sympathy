@@ -26,25 +26,23 @@ Useful options:
 
 ### As an MCP server
 
-`lms mcp` serves the same analysis as MCP tools, so an agent sees them in its tool list and sends code as text, without writing files first.
+`lms mcp` serves the same analysis over MCP, so an agent sees the tools in its list and sends code as text, without writing files first. How to install it is in the repository's [README](https://github.com/YuriYves/luau-mechanical-sympathy#installation).
 | Tool | What it answers |
 | :-- | :-- |
-| `cost` | what each line costs per run, how often it ran, its share of the total; allocations, mispredictions, engine calls; which functions never ran |
-| `compare` | which of two versions is faster, how sure that is, and where the difference comes from |
-| `compiler` | the cost Luau's compiler gives each function, what it inlined, unrolled or made a builtin, and why not; bytecode on request |
-| `solutions` | the catalog: search by words, read one by id |
-| `reference` | these reference files: a topic, or the lines that match a text |
+| `lms_score` | what each line costs per run, how often it ran, its share of the total; allocations, mispredictions, engine calls; which functions never ran |
+| `lms_compare` | which of two versions is faster, how sure that is, and where the difference comes from |
+| `lms_compiler` | the cost Luau's compiler gives each function, what it inlined, unrolled or made a builtin, and why not; bytecode on request |
+| `lms_solutions` | the catalog: search by words, read one by id |
+| `lms_reference` | these reference files: a topic, or the lines that match a text |
 
-`cost` and `compare` take the code under test and the workload apart. The workload (`run`) goes after the code in the same scope, so it sees the code's locals; when the code is a ModuleScript, `run` gets what it returns as `module`. Code stops after 10 seconds or 1 GB.
+Answers come as JSON that follows the schema each tool declares, and as text for clients that do not read JSON. A whole document (a solution, a reference file) comes only as text.
 
-To register it, point the client at the executable. Claude Code:
-```
-claude mcp add luau-mechanical-sympathy -- /path/to/skill/tools/lms/build/lms mcp
-```
-Other clients take the same thing as JSON:
-```json
-{"mcpServers": {"luau-mechanical-sympathy": {"command": "/path/to/skill/tools/lms/build/lms", "args": ["mcp"]}}}
-```
+The solutions and the reference files are also resources: `lms://solutions/ID` and `lms://reference/TOPIC`, with `guide` for SKILL.md and `methodology`. Not every client lets the agent read resources by itself, so the two tools above stay.
+
+The prompts are ways of working that the user starts: `optimize` (is it worth it, other designs, proof of the gain), `line_costs` (explain the cost of each line), `design` (choose a design within a budget before writing code) and `review` (report only what the numbers support). Each takes the code or the problem, and how often it runs. In Claude Code they are slash commands.
+
+`lms_score` and `lms_compare` take the code under test and the workload apart. The workload (`run`) goes after the code in the same scope, so it sees the code's locals; when the code is a ModuleScript, `run` gets what it returns as `module`. Code stops after 10 seconds or 1 GB.
+
 The server speaks MCP 2026-07-28 and the revisions before it that start with `initialize`. `python tools/lms/test_mcp.py` checks both.
 
 The compiler's costs are not times. They count roughly one unit per instruction, and Luau uses them only to decide what to inline and unroll. `lms` reads them from the bytecode to explain those decisions; the times come from the measured model.
@@ -99,6 +97,10 @@ Setup code is priced too. Keep it small next to the workload, or run the workloa
 Opcode and builtin names come from the Luau checkout at build time, so a new Luau release builds without code changes. Builtins are priced by name, so renumbering them keeps their costs; opcodes the model has never seen get a generic cost.
 
 The Luau flags live in `data/flags.json`. `update_flags.sh` regenerates it from Roblox's public client settings and rebuilds lms. That endpoint only lists the flags Roblox overrides, and it has disagreed with Studio (it reported `LuauOptimizeExportTable` off while Studio had it on), so values read inside Studio win: `lms flags --studio-script` prints a one-line snippet for the command bar, and `./update_flags.sh dump.json` merges its output. A value read in Studio is kept until a newer dump replaces it.
+
+A copy installed from a release has no need for a compiler, so update it the same way: `claude plugin update` for the plugin, the new zip for the others. `lms update` there fetches the files and then needs the build tools for lms itself.
+
+To publish a release, raise the version in `CMakeLists.txt` and in the address in `.claude-plugin/plugin.json`, and push to `main`. The `lms` workflow builds it, installs it on the three systems, and publishes it. Until it finishes, about ten minutes later, a new install of the plugin gets the skill without the server.
 
 ### Other computers
 

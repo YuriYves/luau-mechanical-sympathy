@@ -1,0 +1,1036 @@
+//===--- McpTools.cpp - The tools of the MCP server -------------*- C++ -*-===//
+// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Each tool answers twice: as text, laid out to be read, and as JSON that follows the tool's outputSchema. Documents (a solution, a reference file) come only as text.
+//===----------------------------------------------------------------------===//
+
+#include "McpTools.h"
+
+#include "Anchors.h"
+#include "Embedded.h"
+#include "Model.h"
+#include "Provenance.h"
+#include "Remote.h"
+#include "Report.h"
+#include "Runtime.h"
+#include "Score.h"
+#include "Solutions.h"
+#include "Verdict.h"
+
+#include "Luau/Parser.h"
+#include "lobject.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+namespace lms {
+	namespace {
+		using json::Value;
+
+		/// What code sent by an agent may use.
+		constexpr double kMaxSeconds = 10.0;
+		constexpr size_t kMaxBytes = size_t(1) << 30;
+
+		/// Longer sources are listed only where they cost something.
+		constexpr size_t kFullListing = 250;
+
+		constexpr const char *kTools = R"json([
+	{
+		"name": "lms_score",
+		"title": "Cost of each line",
+		"description": "Predicts what Luau code costs in Roblox, line by line. Runs it in an instrumented VM and gives every line its cost per run in nanoseconds, how many times it ran and its share of the total, plus allocations, mispredicted branches, engine calls, and what the compiler did with each function (inlined or not). Use it on any function that runs per frame or over many items, before and after changing it.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"code": {"type": "string", "description": "Luau source. Give this or `path`."},
+				"path": {"type": "string", "description": "Absolute path of a .luau file. It can require its neighbours with require(\"./Name\")."},
+				"run": {
+					"type": "string",
+					"description": "Luau code that exercises the source with realistic data, placed after it in the same scope, so it sees the source's locals. When the source ends in `return` (a ModuleScript), its result is the local `module` here. Without a workload, functions that nobody calls get only a rough static estimate. Read varying values from a table: a literal argument lets the compiler fold it."
+				},
+				"calls": {"type": "number", "description": "How many calls of the code being judged the workload makes. The answer then has the cost per call. Default 1."}
+			}
+		},
+		"outputSchema": {
+			"type": "object",
+			"properties": {
+				"total_ns": {"type": "number", "description": "Everything that ran, workload included."},
+				"vm_cycles": {"type": "number", "description": "The same in VM cycles; one is the cost of LOADNIL."},
+				"calls": {"type": "number"},
+				"ns_per_call": {"type": "number"},
+				"frame_percent": {"type": "number", "description": "Share of a 60 Hz frame that one call takes."},
+				"where": {"type": "object", "additionalProperties": {"type": "number"}, "description": "Percent of the total by kind of work."},
+				"lines": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"line": {"type": "string", "description": "Line of the source, \"run:N\" for the workload, \"File.luau:N\" for a required module."},
+							"runs": {"type": "number"},
+							"ns_per_run": {"type": "number"},
+							"percent": {"type": "number", "description": "Share of the total."},
+							"source": {"type": "string"}
+						},
+						"required": ["line", "runs", "ns_per_run", "percent", "source"]
+					},
+					"description": "The lines that ran, in order. Of a source over 250 lines, only those with at least 0.2% of the cost."
+				},
+				"notes": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {"line": {"type": "string"}, "kind": {"type": "string"}, "detail": {"type": "string"}, "ns": {"type": "number", "description": "In total."}},
+						"required": ["line", "kind", "detail", "ns"]
+					},
+					"description": "What is worth a look, most expensive first."
+				},
+				"functions": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"name": {"type": "string"},
+							"line": {"type": "integer"},
+							"state": {"type": "string", "enum": ["ran", "inlined", "never_ran"], "description": "\"never_ran\": the workload did not call it."},
+							"compiler_cost": {
+								"type": "integer",
+								"description": "The compiler's own estimate, about one unit per instruction, 127 at most. A local function is inlined up to about 27. Absent when it captures variables or returns a varying number of values."
+							},
+							"saved_by_constant_arguments": {
+								"type": "array",
+								"items": {"type": "object", "properties": {"argument": {"type": "integer"}, "saved": {"type": "integer"}}, "required": ["argument", "saved"]}
+							},
+							"estimated_ns_per_call": {"type": "number", "description": "Only for never_ran: a static guess with 100 turns per loop."}
+						},
+						"required": ["name", "line", "state"]
+					}
+				},
+				"warnings": {"type": "array", "items": {"type": "string"}}
+			},
+			"required": ["total_ns", "vm_cycles", "calls", "ns_per_call", "frame_percent", "where", "lines", "notes", "functions", "warnings"]
+		},
+		"annotations": {
+			"readOnlyHint": true,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "lms_compare",
+		"title": "Compare two versions",
+		"description": "Predicts whether version A or B of some Luau code is faster in Roblox, with a confidence, and shows where the difference comes from. Both versions must do the same work; pass that work once in `run`. On a TIE, keep the more readable version.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"code_a": {"type": "string", "description": "Source of version A. Give this or `path_a`."},
+				"code_b": {"type": "string", "description": "Source of version B. Give this or `path_b`."},
+				"path_a": {"type": "string", "description": "Absolute path of version A."},
+				"path_b": {"type": "string", "description": "Absolute path of version B."},
+				"run": {"type": "string", "description": "The workload, appended to both versions (see `run` of lms_score)."},
+				"calls": {"type": "number", "description": "Calls of the code being judged that the workload makes. Default 1."}
+			}
+		},
+		"outputSchema": {
+			"type": "object",
+			"properties": {
+				"verdict": {"type": "string", "enum": ["SIGNIFICANTLY_FASTER", "PROBABLY_FASTER", "TIE"]},
+				"faster": {"type": "string", "enum": ["A", "B"], "description": "Absent on a TIE."},
+				"difference_percent": {"type": "number"},
+				"confidence_percent": {"type": "number"},
+				"model_error_percent": {"type": "number"},
+				"a": {
+					"type": "object",
+					"properties": {
+						"total_ns": {"type": "number", "description": "Everything that ran, workload included."},
+						"vm_cycles": {"type": "number", "description": "The same in VM cycles; one is the cost of LOADNIL."},
+						"calls": {"type": "number"},
+						"ns_per_call": {"type": "number"},
+						"frame_percent": {"type": "number", "description": "Share of a 60 Hz frame that one call takes."},
+						"where": {"type": "object", "additionalProperties": {"type": "number"}, "description": "Percent of the total by kind of work."},
+						"lines": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {
+									"line": {"type": "string", "description": "Line of the source, \"run:N\" for the workload, \"File.luau:N\" for a required module."},
+									"runs": {"type": "number"},
+									"ns_per_run": {"type": "number"},
+									"percent": {"type": "number", "description": "Share of the total."},
+									"source": {"type": "string"}
+								},
+								"required": ["line", "runs", "ns_per_run", "percent", "source"]
+							},
+							"description": "The most expensive lines."
+						},
+						"notes": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {"line": {"type": "string"}, "kind": {"type": "string"}, "detail": {"type": "string"}, "ns": {"type": "number", "description": "In total."}},
+								"required": ["line", "kind", "detail", "ns"]
+							}
+						}
+					},
+					"required": ["total_ns", "vm_cycles", "calls", "ns_per_call", "frame_percent", "where", "lines", "notes"]
+				},
+				"b": {
+					"type": "object",
+					"properties": {
+						"total_ns": {"type": "number", "description": "Everything that ran, workload included."},
+						"vm_cycles": {"type": "number", "description": "The same in VM cycles; one is the cost of LOADNIL."},
+						"calls": {"type": "number"},
+						"ns_per_call": {"type": "number"},
+						"frame_percent": {"type": "number", "description": "Share of a 60 Hz frame that one call takes."},
+						"where": {"type": "object", "additionalProperties": {"type": "number"}, "description": "Percent of the total by kind of work."},
+						"lines": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {
+									"line": {"type": "string", "description": "Line of the source, \"run:N\" for the workload, \"File.luau:N\" for a required module."},
+									"runs": {"type": "number"},
+									"ns_per_run": {"type": "number"},
+									"percent": {"type": "number", "description": "Share of the total."},
+									"source": {"type": "string"}
+								},
+								"required": ["line", "runs", "ns_per_run", "percent", "source"]
+							},
+							"description": "The most expensive lines."
+						},
+						"notes": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {"line": {"type": "string"}, "kind": {"type": "string"}, "detail": {"type": "string"}, "ns": {"type": "number", "description": "In total."}},
+								"required": ["line", "kind", "detail", "ns"]
+							}
+						}
+					},
+					"required": ["total_ns", "vm_cycles", "calls", "ns_per_call", "frame_percent", "where", "lines", "notes"]
+				},
+				"warnings": {"type": "array", "items": {"type": "string"}}
+			},
+			"required": ["verdict", "difference_percent", "confidence_percent", "model_error_percent", "a", "b", "warnings"]
+		},
+		"annotations": {
+			"readOnlyHint": true,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "lms_compiler",
+		"title": "What the Luau compiler did",
+		"description": "Compiles Luau code as Roblox does (optimization level 2) and shows the compiler's own cost model at work: the cost it gives each function and how much a constant argument takes off, which calls were inlined, which loops were unrolled, which calls became builtins, and why not. With `bytecode`, also the instructions of each line.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"code": {"type": "string", "description": "Luau source. Give this or `path`."},
+				"path": {"type": "string", "description": "Absolute path of a .luau file."},
+				"bytecode": {"type": "boolean", "description": "Include the bytecode. Default false."},
+				"first_line": {"type": "integer", "description": "First line of the bytecode to show."},
+				"last_line": {"type": "integer", "description": "Last line of the bytecode to show."}
+			}
+		},
+		"outputSchema": {
+			"type": "object",
+			"properties": {
+				"functions": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"name": {"type": "string"},
+							"line": {"type": "integer"},
+							"compiler_cost": {
+								"type": "integer",
+								"description": "The compiler's own estimate, about one unit per instruction, 127 at most. A local function is inlined up to about 27. Absent when it captures variables or returns a varying number of values."
+							},
+							"saved_by_constant_arguments": {
+								"type": "array",
+								"items": {"type": "object", "properties": {"argument": {"type": "integer"}, "saved": {"type": "integer"}}, "required": ["argument", "saved"]}
+							}
+						},
+						"required": ["name", "line"]
+					}
+				},
+				"remarks": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {"line": {"type": "integer"}, "remark": {"type": "string"}, "source": {"type": "string"}},
+						"required": ["line", "remark", "source"]
+					}
+				},
+				"bytecode": {"type": "string"}
+			},
+			"required": ["functions", "remarks"]
+		},
+		"annotations": {
+			"readOnlyHint": true,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "lms_solutions",
+		"title": "Tested solutions",
+		"description": "Tested Luau modules for common performance problems: spatial queries, activity lists, springs, signed distances, time slicing, priority queues, network snapshots, EditableMesh batching, jointed parts, interactive grass. Search with `query`, then read one with `id`: when to use it, when not to, what it costs, and the source.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"query": {"type": "string", "description": "Words to look for. Empty lists every solution."},
+				"id": {"type": "string", "description": "Return this solution instead of searching."},
+				"part": {"type": "string", "enum": ["all", "doc", "code"], "description": "With `id`: the explanation, the source or both. Default all."}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true,
+			"openWorldHint": false
+		}
+	},
+	{
+		"name": "lms_reference",
+		"title": "Measured facts",
+		"description": "The skill's documents, with numbers measured in Roblox Studio: costs (opcodes, engine API, strings, runtime penalties), vm, cpu, data (layout, allocation), roblox (engine API), time (frame budgets), spatial, simulation, numeric, encoding, optimizing, guide (how to work). Without arguments, lists the topics. With `find`, returns only the lines that match, for example find=\"Position\" for the price of reading it.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"topic": {"type": "string", "description": "A topic from the list, such as \"vm\"."},
+				"find": {"type": "string", "description": "Text to look for, ignoring case, in `topic` or in every topic."}
+			}
+		},
+		"annotations": {
+			"readOnlyHint": true,
+			"openWorldHint": false
+		}
+	}
+])json";
+
+		//===----------------------------------------------------------------------===//
+		// Arguments
+		//===----------------------------------------------------------------------===//
+
+		std::string textOf(const Value &Args, std::string_view Key) {
+			const Value *V = Args.find(Key);
+			if (!V || V->kind == Value::Kind::Null)
+				return {};
+			if (V->kind != Value::Kind::String)
+				throw std::runtime_error("`" + std::string(Key) + "` must be a string");
+			return V->string;
+		}
+
+		double numberOf(const Value &Args, std::string_view Key, double Fallback) {
+			const Value *V = Args.find(Key);
+			if (!V || V->kind == Value::Kind::Null)
+				return Fallback;
+			if (!V->isNumber())
+				throw std::runtime_error("`" + std::string(Key) + "` must be a number");
+			return V->number;
+		}
+
+		std::string readFile(const fs::path &Path) {
+			std::ifstream In(Path, std::ios::binary);
+			if (!In)
+				throw std::runtime_error("cannot read " + Path.string());
+			std::stringstream Buf;
+			Buf << In.rdbuf();
+			return Buf.str();
+		}
+
+		std::vector<std::string> splitLines(const std::string &Text) {
+			std::vector<std::string> Lines;
+			std::stringstream In(Text);
+			for (std::string Line; std::getline(In, Line);) {
+				if (!Line.empty() && Line.back() == '\r')
+					Line.pop_back();
+				Lines.push_back(Line);
+			}
+			return Lines;
+		}
+
+		struct Program {
+			/// The chunk's name: the path for a file, so that its requires resolve.
+			std::string name;
+			/// The source with the workload after it.
+			std::string text;
+			std::vector<std::string> lines;
+			/// Lines of the source alone, and the line before the workload's first.
+			int sourceLines = 0;
+			int runOffset = 0;
+			bool hasRun = false;
+		};
+
+		bool endsInReturn(const std::string &Source) {
+			Luau::Allocator Allocator;
+			Luau::AstNameTable Names(Allocator);
+			Luau::ParseResult Parsed = Luau::Parser::parse(Source.c_str(), Source.size(), Names, Allocator);
+			return Parsed.errors.empty() && Parsed.root && Parsed.root->body.size > 0 &&
+				Parsed.root->body.data[Parsed.root->body.size - 1]->is<Luau::AstStatReturn>();
+		}
+
+		Program readProgram(const Value &Args, const std::string &Suffix) {
+			std::string Code = textOf(Args, "code" + Suffix), Path = textOf(Args, "path" + Suffix);
+			if (Code.empty() == Path.empty())
+				throw std::runtime_error("give either `code" + Suffix + "` or `path" + Suffix + "`");
+			Program P;
+			P.name = Path.empty() ? "code" + Suffix : Path;
+			if (!Path.empty())
+				Code = readFile(fs::u8path(Path));
+			if (Code.empty() || Code.back() != '\n')
+				Code += '\n';
+			P.text = Code;
+			P.lines = splitLines(Code);
+			P.sourceLines = P.runOffset = int(P.lines.size());
+			std::string Run = textOf(Args, "run");
+			P.hasRun = !Run.empty();
+			if (P.hasRun) {
+				// A module's locals are out of reach after its return, so the source becomes a function called in place. It opens on the source's first line, which keeps the line numbers.
+				bool IsModule = endsInReturn(Code);
+				P.text = IsModule ? "local module = (function() " + Code + "end)()\n" + Run : Code + Run;
+				if (IsModule) {
+					P.lines.push_back("");
+					P.runOffset += 1;
+				}
+				for (std::string &Line : splitLines(Run))
+					P.lines.push_back(std::move(Line));
+			}
+			return P;
+		}
+
+		//===----------------------------------------------------------------------===//
+		// Running and pricing
+		//===----------------------------------------------------------------------===//
+
+		struct Priced {
+			Program program;
+			std::unique_ptr<Runtime> runtime;
+			TraceMap traced;
+			Score score;
+			/// How many times each line ran: its most executed instruction in each function, added over the functions, since a call the compiler inlined runs the line inside the caller.
+			std::map<int, double> runs;
+		};
+
+		Priced price(const Model &M, Program P) {
+			Priced Out;
+			Out.program = std::move(P);
+			RuntimeOptions Options;
+			Options.maxSeconds = kMaxSeconds;
+			Options.maxBytes = kMaxBytes;
+			Out.runtime = std::make_unique<Runtime>(Options, embeddedMock());
+			Out.runtime->load(Out.program.text, Out.program.name);
+			Out.traced = Out.runtime->run();
+			Out.score = score(M, Out.runtime->functions(), Out.traced, ScoreOptions());
+			for (const Function &F : Out.runtime->functions()) {
+				auto It = Out.traced.find(F.proto);
+				if (It == Out.traced.end())
+					continue;
+				std::map<int, double> Most;
+				for (const Instr &I : F.code)
+					Most[I.line] = std::max(Most[I.line], It->second[size_t(I.pc)].count);
+				for (auto [Line, Count] : Most)
+					if (Count > 0)
+						Out.runs[Line] += Count;
+			}
+			return Out;
+		}
+
+		double runsOf(const Priced &P, int Line) {
+			auto It = P.runs.find(Line);
+			return It == P.runs.end() ? 0.0 : It->second;
+		}
+
+		/// The place of a line: "12", "run:3" in the workload, "Module.luau:12" in a required module.
+		std::string lineName(const Priced &P, int Line) {
+			if (Line >= kModuleLineStride) {
+				size_t Index = size_t(Line / kModuleLineStride) - 1;
+				if (Index < P.runtime->modules().size())
+					return P.runtime->modules()[Index].name + ":" + std::to_string(Line % kModuleLineStride);
+			}
+			if (P.program.hasRun && Line > P.program.runOffset)
+				return "run:" + std::to_string(Line - P.program.runOffset);
+			return std::to_string(Line);
+		}
+
+		std::string sourceOf(const Priced &P, int Line) {
+			const std::vector<std::string> *Lines = &P.program.lines;
+			if (Line >= kModuleLineStride) {
+				size_t Index = size_t(Line / kModuleLineStride) - 1;
+				if (Index >= P.runtime->modules().size())
+					return {};
+				Lines = &P.runtime->modules()[Index].lines;
+				Line %= kModuleLineStride;
+			}
+			return Line > 0 && size_t(Line) <= Lines->size() ? (*Lines)[size_t(Line) - 1] : std::string();
+		}
+
+		std::string header(const Priced &P, double Calls) {
+			double Each = P.score.ns / Calls;
+			std::string Out = "total " + formatTime(P.score.ns);
+			if (Calls != 1.0)
+				Out += format(", %s per call over %g calls", formatTime(Each).c_str(), Calls);
+			return Out + format(" = %.3g%% of a 60 Hz frame%s\n", 100 * Each / (1e9 / 60), Calls != 1.0 ? " per call" : "");
+		}
+
+		/// Category names for a reader who does not know the model.
+		const char *plainName(Category C) {
+			switch (C) {
+			case Category::VmIssue: return "instructions";
+			case Category::VmStall: return "waiting for earlier results";
+			case Category::Alloc: return "allocation and GC";
+			case Category::Calls: return "calls";
+			case Category::RobloxApi: return "engine API";
+			case Category::Branch: return "mispredicted branches";
+			case Category::Index: return "slow table lookups";
+			case Category::Strings: return "building strings";
+			default: return categoryName(C);
+			}
+		}
+
+		/// The share \p Ns has of the total, which is 0 when nothing that ran has a cost.
+		double percent(const Score &S, double Ns) { return S.ns > 0 ? 100 * Ns / S.ns : 0.0; }
+
+		std::vector<std::pair<double, Category>> sortedCategories(const Score &S) {
+			std::vector<std::pair<double, Category>> Parts;
+			for (size_t C = 0; C < kCategoryCount; ++C)
+				if (S.categories[C] > 0.005 * S.ns)
+					Parts.emplace_back(S.categories[C], Category(C));
+			std::sort(Parts.rbegin(), Parts.rend());
+			return Parts;
+		}
+
+		std::string breakdown(const Score &S) {
+			std::string Out;
+			for (auto [Ns, C] : sortedCategories(S))
+				Out += format("%s%s %.0f%%", Out.empty() ? "where it goes: " : ", ", plainName(C), percent(S, Ns));
+			return Out.empty() ? Out : Out + "\n";
+		}
+
+		double costOf(const Priced &P, int Line) {
+			auto It = P.score.lines.find(Line);
+			return It == P.score.lines.end() ? 0.0 : It->second;
+		}
+
+		std::string trimmed(const std::string &S) {
+			size_t Begin = S.find_first_not_of(" \t");
+			return Begin == std::string::npos ? "" : S.substr(Begin, S.find_last_not_of(" \t") + 1 - Begin);
+		}
+
+		/// The lines of required modules that cost at least 0.5% of the total, most expensive first.
+		std::vector<int> moduleLines(const Priced &P) {
+			std::vector<std::pair<double, int>> Found;
+			for (auto [Line, Ns] : P.score.lines)
+				if (Line >= kModuleLineStride && Ns >= 0.005 * P.score.ns)
+					Found.emplace_back(Ns, Line);
+			std::sort(Found.rbegin(), Found.rend());
+			std::vector<int> Out;
+			for (size_t I = 0; I < std::min<size_t>(Found.size(), 20); ++I)
+				Out.push_back(Found[I].second);
+			return Out;
+		}
+
+		std::string listing(const Priced &P) {
+			bool Full = P.program.lines.size() <= kFullListing;
+			std::string Out = "    ns/run       runs  share  line\n";
+			auto Cost = [&](int Line) { return std::max(costOf(P, Line), 0.0); };
+			auto Row = [&](int Line) {
+				double Count = runsOf(P, Line);
+				Out += Count > 0 ? format("%10.1f %10.0f %5.1f%%", Cost(Line) / Count, Count, percent(P.score, Cost(Line))) : std::string(28, ' ');
+				Out += "  " + lineName(P, Line) + " | " + sourceOf(P, Line) + "\n";
+			};
+			int Last = 0;
+			for (int Line = 1; size_t(Line) <= P.program.lines.size(); ++Line) {
+				// The line that closes a module, which the caller did not write.
+				if (Line > P.program.sourceLines && Line <= P.program.runOffset)
+					continue;
+				if (!Full && Cost(Line) < 0.002 * P.score.ns)
+					continue;
+				if (!Full && Line != Last + 1)
+					Out += "  ...\n";
+				Row(Last = Line);
+			}
+			std::vector<int> Outside = moduleLines(P);
+			if (!Outside.empty())
+				Out += "\nin required modules, most expensive first:\n";
+			for (int Line : Outside)
+				Row(Line);
+			return Out;
+		}
+
+		/// What deserves attention, most expensive first, with one entry for the sites of a line that say the same.
+		std::vector<Flag> worthALook(const Priced &P, size_t Most) {
+			std::vector<Flag> Out;
+			for (const Flag &F : P.score.flags) {
+				auto Same = std::find_if(Out.begin(), Out.end(), [&](const Flag &O) { return O.line == F.line && O.kind == F.kind && O.op == F.op && O.detail == F.detail; });
+				if (Same == Out.end())
+					Out.push_back(F);
+				else
+					Same->ns += F.ns;
+			}
+			std::stable_sort(Out.begin(), Out.end(), [](const Flag &A, const Flag &B) { return A.ns > B.ns; });
+			Out.erase(std::find_if(Out.begin(), Out.end(), [&](const Flag &F) { return F.ns < 0.005 * P.score.ns; }), Out.end());
+			if (Out.size() > Most)
+				Out.resize(Most);
+			return Out;
+		}
+
+		std::string flagList(const Priced &P, size_t Most) {
+			std::string Out;
+			for (const Flag &F : worthALook(P, Most))
+				Out += "  line " + lineName(P, F.line) + ", " + F.kind + ": " + F.op + " " + F.detail + " (" + formatTime(F.ns) + " in total)\n";
+			return Out.empty() ? Out : "worth a look:\n" + Out;
+		}
+
+		//===----------------------------------------------------------------------===//
+		// The same as JSON
+		//===----------------------------------------------------------------------===//
+
+		/// A number an agent can read: four significant digits.
+		Value number(double N) { return Value::makeNumber(std::strtod(format("%.4g", N).c_str(), nullptr)); }
+
+		Value text(std::string S) { return Value::makeString(std::move(S)); }
+
+		Value lineJson(const Priced &P, int Line) {
+			double Count = runsOf(P, Line), Ns = std::max(costOf(P, Line), 0.0);
+			Value Row = Value::makeObject();
+			Row.set("line", text(lineName(P, Line)));
+			Row.set("runs", Value::makeNumber(Count));
+			Row.set("ns_per_run", number(Ns / std::max(Count, 1.0)));
+			Row.set("percent", number(percent(P.score, Ns)));
+			Row.set("source", text(trimmed(sourceOf(P, Line))));
+			return Row;
+		}
+
+		/// The lines that ran, in order; of a long source only the ones that cost something, and then of required modules the most expensive.
+		Value linesJson(const Priced &P) {
+			Value Out = Value::makeArray();
+			bool Full = P.program.lines.size() <= kFullListing;
+			for (int Line = 1; size_t(Line) <= P.program.lines.size(); ++Line)
+				if (runsOf(P, Line) > 0 && (Full || costOf(P, Line) >= 0.002 * P.score.ns))
+					Out.push(lineJson(P, Line));
+			for (int Line : moduleLines(P))
+				Out.push(lineJson(P, Line));
+			return Out;
+		}
+
+		Value totalsJson(const Model &M, const Priced &P, double Calls) {
+			Value Out = Value::makeObject();
+			Out.set("total_ns", number(P.score.ns));
+			Out.set("vm_cycles", number(P.score.ns / M.unitNs));
+			Out.set("calls", Value::makeNumber(Calls));
+			Out.set("ns_per_call", number(P.score.ns / Calls));
+			Out.set("frame_percent", number(100 * P.score.ns / Calls / (1e9 / 60)));
+			Value Where = Value::makeObject();
+			for (auto [Ns, C] : sortedCategories(P.score))
+				Where.set(plainName(C), number(percent(P.score, Ns)));
+			Out.set("where", Where);
+			return Out;
+		}
+
+		Value notesJson(const Priced &P, size_t Most) {
+			Value Out = Value::makeArray();
+			for (const Flag &F : worthALook(P, Most)) {
+				Value Row = Value::makeObject();
+				Row.set("line", text(lineName(P, F.line)));
+				Row.set("kind", text(F.kind));
+				Row.set("detail", text(F.op + " " + F.detail));
+				Row.set("ns", number(F.ns));
+				Out.push(Row);
+			}
+			return Out;
+		}
+
+		Value warningsJson(const Model &M) {
+			Value Out = Value::makeArray();
+			for (const std::string &W : provenanceWarnings(M))
+				Out.push(text(W));
+			return Out;
+		}
+
+		//===----------------------------------------------------------------------===//
+		// The compiler's cost model
+		//===----------------------------------------------------------------------===//
+
+		/// The cost Luau stores with a function it could inline, about one unit per instruction: the first byte is the cost, the next seven what it saves when each argument is a constant. Nothing is stored (0) for a function that captures variables or whose number of results varies.
+		int compilerCost(const Proto *P) { return int(P->cost & 0x7f); }
+
+		/// {argument, units saved when it is a constant}.
+		std::vector<std::pair<int, int>> constantSavings(const Proto *P) {
+			std::vector<std::pair<int, int>> Out;
+			for (int Argument = 1; P->cost && Argument <= std::min(int(P->numparams), 7); ++Argument)
+				if (int Saved = int((P->cost >> (8 * Argument)) & 0x7f))
+					Out.emplace_back(Argument, Saved);
+			return Out;
+		}
+
+		std::string compilerCostText(const Proto *P) {
+			if (P->cost == 0)
+				return "";
+			std::string Savings;
+			for (auto [Argument, Saved] : constantSavings(P))
+				Savings += format("%s-%d if argument %d is constant", Savings.empty() ? " (" : ", ", Saved, Argument);
+			return (compilerCost(P) == 0x7f ? "127 or more" : std::to_string(compilerCost(P))) + (Savings.empty() ? "" : Savings + ")");
+		}
+
+		Value functionJson(const Function &F) {
+			Value Out = Value::makeObject();
+			Out.set("name", text(F.name.empty() ? "anonymous function" : F.name));
+			Out.set("line", Value::makeNumber(F.lineDefined));
+			if (F.proto->cost == 0)
+				return Out;
+			Out.set("compiler_cost", Value::makeNumber(compilerCost(F.proto)));
+			std::vector<std::pair<int, int>> Savings = constantSavings(F.proto);
+			if (Savings.empty())
+				return Out;
+			Value &List = Out.set("saved_by_constant_arguments", Value::makeArray());
+			for (auto [Argument, Saved] : Savings) {
+				Value &Row = List.push(Value::makeObject());
+				Row.set("argument", Value::makeNumber(Argument));
+				Row.set("saved", Value::makeNumber(Saved));
+			}
+			return Out;
+		}
+
+		std::string functionName(const Function &F) {
+			return (F.name.empty() ? "anonymous function" : F.name) + " (line " + std::to_string(F.lineDefined) + ")";
+		}
+
+		struct FunctionState {
+			const Function *function;
+			/// "ran", "inlined" (its code ran inside its callers) or "never_ran".
+			const char *state;
+			/// Of one call, guessed without running it; only when it never ran.
+			double estimateNs = 0.0;
+		};
+
+		/// The functions of the source (not of the workload).
+		std::vector<FunctionState> functionStates(const Model &M, const Priced &P) {
+			std::vector<FunctionState> Out;
+			bool IsMain = true;
+			for (const Function &F : P.runtime->functions()) {
+				if (std::exchange(IsMain, false) || F.lineDefined > P.program.sourceLines)
+					continue;
+				// The function that wraps a module.
+				if (P.program.runOffset > P.program.sourceLines && F.lineDefined == 1 && F.name.empty())
+					continue;
+				if (P.traced.count(F.proto) > 0) {
+					Out.push_back({&F, "ran"});
+				} else if (std::any_of(F.code.begin(), F.code.end(), [&](const Instr &I) { return I.line != F.lineDefined && runsOf(P, I.line) > 0; })) {
+					// The line of the definition runs when the closure is made, so it says nothing.
+					Out.push_back({&F, "inlined"});
+				} else {
+					TraceMap Guess;
+					Guess[F.proto] = staticSites(F, ScoreOptions().trip);
+					Out.push_back({&F, "never_ran", score(M, {F}, Guess, ScoreOptions()).ns});
+				}
+			}
+			return Out;
+		}
+
+		std::string functionList(const std::vector<FunctionState> &Functions) {
+			std::string Out, Idle;
+			for (const FunctionState &S : Functions) {
+				std::string Cost = compilerCostText(S.function->proto), State = S.state;
+				if (State == "never_ran")
+					Idle += "  " + functionName(*S.function) + ": about " + formatTime(S.estimateNs) + " per call if every loop runs 100 times\n";
+				else if (State == "inlined" || !Cost.empty())
+					Out += "  " + functionName(*S.function) + ":" + (State == "inlined" ? " inlined in its callers" : "") + (State == "inlined" && !Cost.empty() ? "," : "") + (Cost.empty() ? "" : " compiler cost " + Cost) + "\n";
+			}
+			if (!Out.empty())
+				Out = "functions (the compiler inlines a local function up to a cost of about 27, more when constant arguments make it cheaper):\n" + Out;
+			if (!Idle.empty())
+				Out += "never ran, so these are static estimates; pass a workload in `run` that calls them:\n" + Idle;
+			return Out;
+		}
+
+		Value functionsJson(const std::vector<FunctionState> &Functions) {
+			Value Out = Value::makeArray();
+			for (const FunctionState &S : Functions) {
+				Value Row = functionJson(*S.function);
+				Row.set("state", text(S.state));
+				if (S.estimateNs > 0)
+					Row.set("estimated_ns_per_call", number(S.estimateNs));
+				Out.push(Row);
+			}
+			return Out;
+		}
+
+		std::string provenance(const Model &M) {
+			std::string Out;
+			for (const std::string &W : provenanceWarnings(M))
+				Out += "warning: " + W + "\n";
+			return Out;
+		}
+
+		Model loadModel() {
+			Model M = Model::load(embeddedModel(), AllocMode::Gc);
+			applyLocalProfile(M);
+			return M;
+		}
+
+		//===----------------------------------------------------------------------===//
+		// Tools
+		//===----------------------------------------------------------------------===//
+
+		double callsOf(const Value &Args) {
+			double Calls = numberOf(Args, "calls", 1.0);
+			if (!(Calls > 0))
+				throw std::runtime_error("`calls` must be positive");
+			return Calls;
+		}
+
+		ToolResult scoreTool(const Value &Args) {
+			double Calls = callsOf(Args);
+			Model M = loadModel();
+			Priced P = price(M, readProgram(Args, ""));
+			std::vector<FunctionState> Functions = functionStates(M, P);
+			std::string Out = header(P, Calls) + breakdown(P.score) + "\n" + listing(P);
+			for (const std::string &Part : {flagList(P, 12), functionList(Functions), provenance(M)})
+				if (!Part.empty())
+					Out += "\n" + Part;
+			Value Data = totalsJson(M, P, Calls);
+			Data.set("lines", linesJson(P));
+			Data.set("notes", notesJson(P, 12));
+			Data.set("functions", functionsJson(Functions));
+			Data.set("warnings", warningsJson(M));
+			return {Out, Data};
+		}
+
+		/// The lines that hold at least 2% of the time, at most eight.
+		std::vector<int> topLines(const Priced &P) {
+			std::vector<std::pair<double, int>> Found;
+			for (auto [Line, Ns] : P.score.lines)
+				if (Ns >= 0.02 * P.score.ns)
+					Found.emplace_back(Ns, Line);
+			std::sort(Found.rbegin(), Found.rend());
+			std::vector<int> Out;
+			for (size_t I = 0; I < std::min<size_t>(Found.size(), 8); ++I)
+				Out.push_back(Found[I].second);
+			return Out;
+		}
+
+		std::string versionText(const char *Name, const Priced &P, double Calls) {
+			std::string Out = std::string(Name) + ": " + header(P, Calls) + breakdown(P.score);
+			for (int Line : topLines(P)) {
+				double Ns = costOf(P, Line), Count = std::max(runsOf(P, Line), 1.0);
+				Out += format("  %5.1f%%  %.1f ns x %.0f  line ", percent(P.score, Ns), Ns / Count, Count) + lineName(P, Line) + ": " + trimmed(sourceOf(P, Line)) + "\n";
+			}
+			return Out + flagList(P, 5) + "\n";
+		}
+
+		Value versionJson(const Model &M, const Priced &P, double Calls) {
+			Value Out = totalsJson(M, P, Calls);
+			Value &Lines = Out.set("lines", Value::makeArray());
+			for (int Line : topLines(P))
+				Lines.push(lineJson(P, Line));
+			Out.set("notes", notesJson(P, 5));
+			return Out;
+		}
+
+		ToolResult compareTool(const Value &Args) {
+			double Calls = callsOf(Args);
+			Model M = loadModel();
+			Priced A = price(M, readProgram(Args, "_a")), B = price(M, readProgram(Args, "_b"));
+			Verdict V = compare(M, A.score, B.score);
+			std::string Out = verdictText(V, "A", "B") + "\n" + versionText("A", A, Calls) + versionText("B", B, Calls);
+			Value Warnings = warningsJson(M);
+			if (!A.program.hasRun) {
+				std::string Note = "No `run` was given, so this compares only what the two sources execute by themselves.";
+				Out += Note + "\n";
+				Warnings.push(text(Note));
+			}
+			Value Data = Value::makeObject();
+			Data.set("verdict", text(V.label()));
+			if (V.faster >= 0)
+				Data.set("faster", text(V.faster == 0 ? "A" : "B"));
+			Data.set("difference_percent", number(V.differencePct));
+			Data.set("confidence_percent", number(100 * V.confidence));
+			Data.set("model_error_percent", number(V.errorPct));
+			Data.set("a", versionJson(M, A, Calls));
+			Data.set("b", versionJson(M, B, Calls));
+			Data.set("warnings", Warnings);
+			return {Out + provenance(M), Data};
+		}
+
+		/// The remarks the compiler wrote above the lines of the source, each with the line it speaks about.
+		Value remarksJson(const std::string &Annotated, const std::vector<std::string> &Source) {
+			constexpr std::string_view kMark = "-- remark: ";
+			Value Out = Value::makeArray();
+			std::vector<std::string> Waiting;
+			size_t Next = 0;
+			for (const std::string &Line : splitLines(Annotated)) {
+				std::string Trimmed = trimmed(Line);
+				if (Trimmed.rfind(kMark, 0) == 0 && (Next >= Source.size() || Source[Next] != Line)) {
+					Waiting.push_back(Trimmed.substr(kMark.size()));
+					continue;
+				}
+				++Next;
+				for (const std::string &Remark : Waiting) {
+					Value &Row = Out.push(Value::makeObject());
+					Row.set("line", Value::makeNumber(double(Next)));
+					Row.set("remark", text(Remark));
+					Row.set("source", text(Trimmed));
+				}
+				Waiting.clear();
+			}
+			return Out;
+		}
+
+		ToolResult compilerTool(const Value &Args) {
+			Program Source = readProgram(Args, "");
+			RuntimeOptions Options;
+			Runtime R(Options, embeddedMock());
+			R.load(Source.text, Source.name);
+			std::string Costs;
+			Value Data = Value::makeObject();
+			Value &Functions = Data.set("functions", Value::makeArray());
+			bool IsMain = true;
+			for (const Function &F : R.functions()) {
+				if (std::exchange(IsMain, false))
+					continue;
+				std::string Cost = compilerCostText(F.proto);
+				Costs += "  " + functionName(F) + ": " +
+					(Cost.empty() ? "not stored (it captures variables or returns a varying number of values); see the remarks where it is called" : Cost) + "\n";
+				Functions.push(functionJson(F));
+			}
+			std::string Out, Annotated = compilerRemarks(Source.text, Options);
+			if (!Costs.empty())
+				Out = "compiler cost of each function, about one unit per instruction (a local function is inlined up to about 27, more when constant arguments make it cheaper):\n" + Costs + "\n";
+			Out += "source, with each remark of the compiler above its line:\n" + Annotated;
+			Data.set("remarks", remarksJson(Annotated, Source.lines));
+			const Value *Bytecode = Args.find("bytecode");
+			if (Bytecode && Bytecode->boolean) {
+				std::string Text = bytecodeText(R.functions(), TraceMap(), Source.lines, int(numberOf(Args, "first_line", 0)), int(numberOf(Args, "last_line", 1 << 30)));
+				Out += "\nbytecode:\n" + Text;
+				Data.set("bytecode", text(Text));
+			}
+			return {Out, Data};
+		}
+
+		ToolResult solutionsTool(const Value &Args) {
+			std::string Id = textOf(Args, "id"), Part = textOf(Args, "part");
+			if (!Id.empty())
+				return {solutionText(Id, Part == "all" ? "" : Part), Value()};
+			std::stringstream Query(textOf(Args, "query"));
+			std::vector<std::string> Words;
+			for (std::string Word; Query >> Word;)
+				Words.push_back(Word);
+			std::vector<SolutionEntry> Found = findSolutions(Words);
+			bool Matched = !Found.empty();
+			if (!Matched)
+				Found = findSolutions({});
+			std::string Out = Matched ? "" : "No solution matches. Every solution:\n";
+			Value Data = Value::makeObject();
+			Data.set("matched", Value::makeBool(Matched));
+			Value &List = Data.set("solutions", Value::makeArray());
+			for (const SolutionEntry &S : Found) {
+				std::string Tags;
+				Value &Row = List.push(Value::makeObject());
+				Row.set("id", text(S.id));
+				Row.set("summary", text(S.summary));
+				Value &TagList = Row.set("tags", Value::makeArray());
+				for (const std::string &Tag : S.tags) {
+					Tags += (Tags.empty() ? "" : ", ") + Tag;
+					TagList.push(text(Tag));
+				}
+				Out += S.id + ": " + S.summary + " [" + Tags + "]\n";
+			}
+			return {Out, Data};
+		}
+
+		std::string lower(std::string S) {
+			std::transform(S.begin(), S.end(), S.begin(), [](unsigned char C) { return char(std::tolower(C)); });
+			return S;
+		}
+
+		ToolResult referenceTool(const Value &Args) {
+			std::string Topic = textOf(Args, "topic"), Find = lower(textOf(Args, "find")), Out;
+			std::map<std::string, fs::path> Topics = referenceFiles();
+			if (!Topic.empty() && !Topics.count(Topic)) {
+				for (const auto &[Name, Path] : Topics)
+					Out += " " + Name;
+				throw std::runtime_error("no topic '" + Topic + "'; there are:" + Out);
+			}
+			Value Data = Value::makeObject();
+			if (Find.empty()) {
+				if (!Topic.empty())
+					return {referenceText(Topics[Topic]), Value()};
+				Value &List = Data.set("topics", Value::makeArray());
+				for (const auto &[Name, Path] : Topics) {
+					std::string Sections;
+					Value &Row = List.push(Value::makeObject());
+					Row.set("topic", text(Name));
+					Value &SectionList = Row.set("sections", Value::makeArray());
+					for (const std::string &Line : splitLines(referenceText(Path))) {
+						if (Line.rfind("## ", 0) != 0)
+							continue;
+						Sections += (Sections.empty() ? "" : "; ") + Line.substr(3);
+						SectionList.push(text(Line.substr(3)));
+					}
+					Out += Name + ": " + Sections + "\n";
+				}
+				return {Out, Data};
+			}
+			Value &Matches = Data.set("matches", Value::makeArray());
+			size_t Left = 60;
+			for (const auto &[Name, Path] : Topics) {
+				if (!Topic.empty() && Name != Topic)
+					continue;
+				std::string Section, Shown;
+				for (const std::string &Line : splitLines(referenceText(Path))) {
+					if (Line.rfind("#", 0) == 0)
+						Section = Line.substr(std::min(Line.find(' ') + 1, Line.size()));
+					if (lower(Line).find(Find) == std::string::npos)
+						continue;
+					if (Left-- == 0) {
+						Data.set("more", Value::makeBool(true));
+						return {Out + "... more lines match; narrow `find` or give a `topic`\n", Data};
+					}
+					if (Section != Shown)
+						Out += "[" + Name + ", " + (Shown = Section) + "]\n";
+					Out += Line + "\n";
+					Value &Row = Matches.push(Value::makeObject());
+					Row.set("topic", text(Name));
+					Row.set("section", text(Section));
+					Row.set("text", text(Line));
+				}
+			}
+			return {Out.empty() ? "nothing matches \"" + textOf(Args, "find") + "\"\n" : Out, Data};
+		}
+
+		const std::map<std::string, ToolResult (*)(const Value &)> &tools() {
+			static const std::map<std::string, ToolResult (*)(const Value &)> Tools = {{"lms_score", scoreTool}, {"lms_compare", compareTool},
+				{"lms_compiler", compilerTool}, {"lms_solutions", solutionsTool}, {"lms_reference", referenceTool}};
+			return Tools;
+		}
+	} // namespace
+
+	std::map<std::string, fs::path> referenceFiles() {
+		fs::path Root = skillRoot();
+		std::map<std::string, fs::path> Out = {{"guide", Root / "SKILL.md"}, {"methodology", Root / "METHODOLOGY.md"}};
+		for (const fs::directory_entry &E : fs::directory_iterator(Root / "references"))
+			if (E.path().extension() == ".md")
+				Out[E.path().stem().string()] = E.path();
+		return Out;
+	}
+
+	std::string referenceText(const fs::path &File) {
+		std::string Text = readFile(File);
+		Text.erase(std::remove(Text.begin(), Text.end(), '\r'), Text.end());
+		size_t End = Text.rfind("---\n", 0) == 0 ? Text.find("\n---\n", 3) : std::string::npos;
+		return End == std::string::npos ? Text : Text.substr(std::min(Text.find_first_not_of('\n', End + 5), Text.size()));
+	}
+
+	Value toolList() { return json::parse(kTools); }
+
+	bool hasTool(const std::string &Name) { return tools().count(Name) > 0; }
+
+	ToolResult callTool(const std::string &Name, const Value &Arguments) { return tools().at(Name)(Arguments); }
+} // namespace lms
