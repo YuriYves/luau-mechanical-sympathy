@@ -282,13 +282,13 @@ namespace lms {
 	{
 		"name": "lms_solutions",
 		"title": "Tested solutions",
-		"description": "Tested Luau modules for common performance problems: spatial queries, activity lists, springs, signed distances, time slicing, priority queues, network snapshots, EditableMesh batching, jointed parts, interactive grass. Search with `query`, then read one with `id`: when to use it, when not to, what it costs, and the source.",
+		"description": "Short tested Luau functions for common performance problems, to copy into the script that calls them: spatial queries, activity lists, springs, signed distances, time slicing, priority queues, network snapshots, packed directions, EditableMesh batching, jointed parts, interactive grass. Search with `query`, then read one with `id`: when to use it, when to avoid it, what it costs, an example and the code.",
 		"inputSchema": {
 			"type": "object",
 			"properties": {
 				"query": {"type": "string", "description": "Words to look for. Empty lists every solution."},
 				"id": {"type": "string", "description": "Return this solution instead of searching."},
-				"part": {"type": "string", "enum": ["all", "doc", "code"], "description": "With `id`: the explanation, the source or both. Default all."}
+				"part": {"type": "string", "enum": ["all", "doc", "code"], "description": "With `id`: the explanation with an example, the code, or both. Default all."}
 			}
 		},
 		"annotations": {

@@ -40,7 +40,7 @@ namespace lms {
 		constexpr const char *kInstructions =
 			"Measured costs of Luau code in Roblox, for code that runs every frame or over large data. "
 			"Use `lms_score` to see what each line of a function costs and how often it runs, `lms_compare` before claiming that one version is faster, "
-			"`lms_compiler` to see what Luau inlined, unrolled or turned into a builtin, `lms_solutions` for tested modules (spatial grid, springs, priority queue, "
+			"`lms_compiler` to see what Luau inlined, unrolled or turned into a builtin, `lms_solutions` for short tested functions to copy (spatial grid, springs, priority queue, "
 			"sparse set, network snapshots, grass), and `lms_reference` for measured facts about the VM, the engine API, data layout and frame budgets. "
 			"The solutions and the reference files are also resources (lms://solutions/ID, lms://reference/TOPIC).\n\n"
 			"How to work: find out how often the code runs and on how much data (a 60 Hz frame is 16.7 ms); question the design and the amount of work before the instructions; "

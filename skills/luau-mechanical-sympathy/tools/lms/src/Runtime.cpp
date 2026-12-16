@@ -510,14 +510,6 @@ namespace lms {
 					Wanted / "init.luau"})
 				if (fs::is_regular_file(Candidate, Ec))
 					return fs::weakly_canonical(Candidate, Ec);
-			// The skill's solutions require each other as siblings ("./SpringBank"), as they would sit in one folder of a game; here each lives in its own folder, so look in the neighbours too.
-			fs::path Name = fs::path(Spec).filename();
-			if (Spec.rfind("./", 0) == 0 && fs::is_directory(Base.parent_path(), Ec))
-				for (const fs::directory_entry &E : fs::directory_iterator(Base.parent_path(), Ec))
-					if (E.is_directory(Ec))
-						for (const fs::path &Candidate : {E.path() / fs::path(Name).concat(".luau"), E.path() / Name})
-							if (fs::is_regular_file(Candidate, Ec))
-								return fs::weakly_canonical(Candidate, Ec);
 			return {};
 		}
 

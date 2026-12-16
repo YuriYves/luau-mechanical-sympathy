@@ -3,14 +3,13 @@
 
 --[[
 	Bench, v0.2.0
-	A/B timing inside Studio. Give it two or more functions, each taking a count and doing its
-	work that many times, and it tells you which one is faster and how sure it is.
-		local Bench = require(path.to.Bench)
-		Bench.print(Bench.compare({
-			Floor = function(Count) for i = 1, Count do Sink = math.floor(X) end end,
-			Idiv = function(Count) for i = 1, Count do Sink = X // 1 end end,
-		}))
-	Run it in a local place, not in a Team Create session.
+	A/B timing inside Studio. Give it two or more functions, each taking a count and doing its work that many times, and it tells you which one is faster and how sure it is.
+	
+	local Bench = require(path.to.Bench)
+	Bench.print(Bench.compare({
+		Floor = function(Count) for i = 1, Count do Sink = math.floor(X) end end,
+		Idiv = function(Count) for i = 1, Count do Sink = X // 1 end end,
+	}))
 ]]
 
 --//===---------------------------------===//
@@ -61,9 +60,7 @@ const function SORTED(Values: array<number>): array<number>
 	return Copy
 end
 
-const function ROUND(Value: number, Scale: number): string
-	return tostring(math.round(Value * Scale) / Scale)
-end
+const function ROUND(Value: number, Scale: number): string return tostring(math.round(Value * Scale) / Scale) end
 
 const function PAD(Text: string, Width: size_t): string
 	const Missing: size_t = Width - #Text
@@ -71,18 +68,16 @@ const function PAD(Text: string, Width: size_t): string
 end
 
 const function TIME(Candidate: Candidate, Count: size_t): (number, number)
-	const Before: number	= gcinfo()
-	const Start: number		= os.clock()
+	const Before: size_t	= gcinfo()
+	const Start: float32_t	= os.clock()
 	Candidate(Count)
-	const Elapsed: number	= os.clock() - Start
-	return Elapsed, math.max(gcinfo() - Before, 0)
+	return os.clock() - Start, math.max(gcinfo() - Before, 0)
 end
 
 const function CALIBRATE(Candidate: Candidate, Settings: Options): size_t
 	const Target: number	= Settings.TargetSeconds
 	const Limit: size_t		= Settings.MaxCount
 	local Count: size_t		= 1
-
 	while Count < Limit do
 		const Fastest: number = math.min((TIME(Candidate, Count)), (TIME(Candidate, Count)), (TIME(Candidate, Count)))
 		if Fastest >= Target then break end
@@ -101,35 +96,29 @@ end
 const function JUDGE(Ratios: array<number>, Settings: Options, Rng: Random): Pair
 	const Size: size_t				= #Ratios
 	const Resamples: size_t			= Settings.Resamples
-	const Medians: array<number>	= table.create(Resamples) :: array<number>
-	const Sample: array<number>		= table.create(Size) :: array<number>
+	const Medians: array<float32_t>	= table.create(Resamples)
+	const Sample: array<float32_t>	= table.create(Size)
 	local Above: size_t				= 0
-
 	for r: size_t = 1, Resamples do
 		for i: size_t = 1, Size do Sample[i] = Ratios[NEXT_INTEGER(Rng, 1, Size)] end
 		table.sort(Sample)
-		const M: number	= SORTED_MEDIAN(Sample, Size)
-		Medians[r]		= M
+		const M: float32_t	= SORTED_MEDIAN(Sample, Size)
+		Medians[r]	= M
 		if M > 1 then Above += 1 end
 	end
 	table.sort(Medians)
 
-	const Ratio: number				= SORTED_MEDIAN(SORTED(Ratios), Size)
+	const Ratio: float32_t			= SORTED_MEDIAN(SORTED(Ratios), Size)
 	const FirstFaster: boolean		= Ratio > 1
-	const Share: number				= Above / Resamples
-	const Confidence: number		= if FirstFaster then Share else 1 - Share
-	const Difference: number		= math.abs(Ratio - 1)
-
-	const Verdict: string = if Confidence >= SIGNIFICANT_CONFIDENCE and Difference >= SIGNIFICANT_DIFFERENCE then 'SIGNIFICANTLY_FASTER'
-		elseif Confidence >= PROBABLE_CONFIDENCE then 'PROBABLY_FASTER'
-		else 'TIE'
-
+	const Share: float32_t			= Above / Resamples
+	const Confidence: float32_t		= if FirstFaster then Share else 1 - Share
+	
 	return {
 		Ratio		= Ratio,
 		Low			= SORTED_QUANTILE(Medians, Resamples, 0.025),
 		High		= SORTED_QUANTILE(Medians, Resamples, 0.975),
 		Confidence	= Confidence,
-		Verdict		= Verdict,
+		Verdict		= if Confidence >= SIGNIFICANT_CONFIDENCE and math.abs(Ratio - 1) >= SIGNIFICANT_DIFFERENCE then 'SIGNIFICANTLY_FASTER' elseif Confidence >= PROBABLE_CONFIDENCE then 'PROBABLY_FASTER' else 'TIE',
 		FirstFaster	= FirstFaster,
 	} :: Pair
 end
@@ -154,31 +143,31 @@ function Bench.compare(Candidates: hash<string, Candidate>, Overrides: hash<stri
 	table.sort(Names)
 
 	const List: array<Candidate>			= table.create(Size) :: array<Candidate>
-	const Counts: array<size_t>				= table.create(Size) :: array<size_t>
-	const Seconds: array<array<number>>		= table.create(Size) :: array<array<number>>
-	const Kilobytes: array<array<number>>	= table.create(Size) :: array<array<number>>
-	const Order: array<size_t>				= table.create(Size) :: array<size_t>
+	const Counts: array<size_t>				= table.create(Size)
+	const Seconds: array<array<number>>		= table.create(Size) :: array<array<float32_t>>
+	const Kilobytes: array<array<number>>	= table.create(Size) :: array<array<float32_t>>
+	const Order: array<size_t>				= table.create(Size)
 
 	for i: size_t = 1, Size do
-		const Candidate: Candidate = Candidates[Names[i]]
+		const Candidate: Candidate 			= Candidates[Names[i]]
 		Candidate(1)
 		List[i], Order[i]					= Candidate, i
 		Counts[i]							= CALIBRATE(Candidate, Settings)
-		Seconds[i], Kilobytes[i]			= table.create(Rounds) :: array<number>, table.create(Rounds) :: array<number>
+		Seconds[i], Kilobytes[i]			= table.create(Rounds) :: array<float32_t>, table.create(Rounds) :: array<float32_t>
 	end
 
 	for Round: size_t = 1, Rounds do
 		SHUFFLE(Order, Rng)
 		for _, i: size_t in Order do
-			const Count: size_t						= Counts[i]
-			const Elapsed: number, Grown: number	= TIME(List[i], Count)
+			const Count: size_t	= Counts[i]
+			const Elapsed: float32_t, Grown: float32_t	= TIME(List[i], Count)
 			Seconds[i][Round]	= Elapsed / Count
 			Kilobytes[i][Round]	= Grown / Count
 		end
 		if Settings.Yield then task.wait() end
 	end
 
-	const Frame: number		= 1e9 / Settings.FrameHz
+	const INV_Frame: number	= Settings.FrameHz / 1e7
 	const Rows: array<Row>	= table.create(Size) :: array<Row>
 	for i: size_t = 1, Size do
 		const Times: array<number>	= SORTED(Seconds[i])
@@ -189,20 +178,19 @@ function Bench.compare(Candidates: hash<string, Candidate>, Overrides: hash<stri
 			Low				= SORTED_QUANTILE(Times, Rounds, 0.1) * 1e9,
 			High			= SORTED_QUANTILE(Times, Rounds, 0.9) * 1e9,
 			BytesPerCall	= SORTED_QUANTILE(SORTED(Kilobytes[i]), Rounds, 0.9) * 1024,
-			FramePercent	= PerCall / Frame * 100,
+			FramePercent	= PerCall * INV_Frame,
 			Count			= Counts[i],
 		} :: Row
 	end
 
 	const Pairs: array<PairResult>	= {}
-	const Ratios: array<number>		= table.create(Rounds) :: array<number>
+	const Ratios: array<float32_t>	= table.create(Rounds) :: array<float32_t>
 	local PairCount: size_t			= 0
 	for i: size_t = 1, Size - 1 do
-		const First: array<number> = Seconds[i]
+		const First: array<float32_t> = Seconds[i]
 		for j: size_t = i + 1, Size do
-			const Second: array<number> = Seconds[j]
+			const Second: array<float32_t> = Seconds[j]
 			for Round: size_t = 1, Rounds do Ratios[Round] = Second[Round] / First[Round] end
-
 			const P: Pair	= JUDGE(Ratios, Settings, Rng)
 			PairCount		+= 1
 			Pairs[PairCount] = {
@@ -225,9 +213,8 @@ end
 -- Turns a result into text: one line per candidate, then one per pair.
 function Bench.format(Data: Result): string
 	const Lines: array<string>	= {}
-	const Best: number			= if Data.Rows[1] then Data.Rows[1].Nanoseconds else 1
+	const Best: float32_t		= if Data.Rows[1] then Data.Rows[1].Nanoseconds else 1
 	local Count: size_t			= 0
-
 	for _, R: Row in Data.Rows do
 		Count += 1
 		Lines[Count] = PAD(R.Name, 28) .. PAD(ROUND(R.Nanoseconds, 10) .. ' ns', 14)
@@ -265,6 +252,7 @@ end
 
 type auto		= any
 type size_t		= number
+type float32_t	= number
 
 type array<T=size_t>			= { T }
 type hash<K=string, V=size_t>	= { [K]: V }

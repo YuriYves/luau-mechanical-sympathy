@@ -73,7 +73,7 @@ Then `lms score step.luau --per 60` reports the cost of one `step` call. To comp
 
 `step` is a local function, so at level 2 the compiler inlines it into the loop, exactly as it would in the game. Passing `1 / 60` as a literal would also let the compiler fold `dt` into a constant, which the real code would not get.
 
-A file can `require("./Other")` another file by a path relative to itself, with or without `.luau`. The required module's lines show up in the report as `Other.luau:N`, so the hottest lines point into the module. This is how a solution's `bench.luau` prices its module.
+A file can `require("./Other")` another file by a path relative to itself, with or without `.luau`. The required module's lines show up in the report as `Other.luau:N`, so the hottest lines point into the module.
 
 Setup code is priced too. Keep it small next to the workload, or run the workload enough times that setup does not matter, or use `--per` with a large N.
 
@@ -114,30 +114,37 @@ Recalibrating the costs themselves needs Studio; `tools/calibration/README.md` h
 
 ## Solutions
 
-`solutions/` holds tested modules for problems that come up again and again: activity lists, spatial queries, springs, time slicing, packing state for the network, grass. Each one is a folder with the module, a `SOLUTION.md` (when to use it, when not to, how it works, what it costs, usage), a test, and usually a benchmark. `lms solutions` reads them, so an agent does not need to open every file to find out what exists.
+`solutions/` holds short tested functions for problems that come up again and again: activity lists, spatial queries, springs, time slicing, packing state for the network, grass. Each solution is one Luau file: a header that says what it is for, when to avoid it, what it costs and how to call it, then the functions, to copy into the script that uses them.
 ```
 lms solutions list [WORDS...]      every solution, or those whose id, title, summary or tags match all the words
 lms solutions list --tag TAG       only solutions with that tag
-lms solutions get ID               the explanation, then the module's path and source
-lms solutions get ID --code        only the module's source, ready to save as a file
-lms solutions get ID --doc         only the explanation
-lms solutions check                validate every solution and run its test and benchmark
-lms solutions index                rewrite solutions/INDEX.md from the front matter
+lms solutions get ID               when to use it, what it costs, an example and the code
+lms solutions get ID --code        only the code, ready to paste
+lms solutions get ID --doc         only the explanation and the example
+lms solutions check                validate every solution and run its test
+lms solutions index                rewrite solutions/INDEX.md from the headers
 ```
 `--json` works with `list` and `get`. `get` with an unknown id suggests the closest ones.
 
-`--sync` makes `list` and `get` read the latest version from the GitHub repository instead of this copy. The first run makes a small sparse clone next to `lms` (only the `solutions` folder); later runs fetch the newest commit. `list --sync` marks each solution `[new]` when only the repository has it and `[changed]` when its files differ from this copy, and names those only this copy has. `--repo URL` points at a fork. Use it when the local skill may be old; without network access, leave it out.
+`--sync` makes `list` and `get` read the latest version from the GitHub repository instead of this copy. The first run makes a small sparse clone next to `lms` (only the `solutions` folder); later runs fetch the newest commit. `list --sync` marks each solution `[new]` when only the repository has it and `[changed]` when its file differs from this copy, and names those only this copy has. `--repo URL` points at a fork. Use it when the local skill may be old; without network access, leave it out.
 
-Some solutions build on others: `grass-chunk` requires `influence-field`, `spring-bank` and `mesh-batch`. `get` names these at the end, and each module requires the others as siblings (`require("./SpringBank")`), so put them in one folder and change the requires to `script.Parent.X` in Studio.
+`grass-chunk` calls functions of `influence-field` and `spring-bank`. `get` puts their code first, so what it prints is complete.
 
 ### Adding a solution
 
-A solution folder needs:
-- `SOLUTION.md`, starting with front matter between `---` lines: `id` (the folder's name), `title`, `summary` (one line), `tags` (`[a, b]`), `module` (the file name), `test`, and optionally `bench`, `requires` (other solution ids) and `see` (reference files it relies on). It must be valid YAML: a value with `: ` in it goes in quotes. The body starts with `# ` and has the sections `When to use`, `When not to use`, `How it works`, `Cost` and `Usage`.
-- The module, in the house style of the other solutions.
-- `test.luau`, which fails with an error when the module is wrong. It runs under `lms` with the Roblox mock, so Instance code needs a stand-in for what the mock lacks.
-- `bench.luau` when the cost claim comes from `lms`. Costs measured in Studio go in `Cost` with the machine and the setup.
-Then run `lms solutions index` and `lms solutions check`. `check` fails on a missing key or section, front matter a YAML parser would refuse, an id that does not match the folder, a `see` or `requires` that names nothing, a relative link to a missing file, a test or benchmark that errors, and an `INDEX.md` that is out of date.
+A solution is `solutions/ID.luau`. It starts with a `--[[ ]]` header of `key: value` lines, one line each:
+- `title`, `summary` and `tags` (separated by commas), which `list` and the index show;
+- `use` and `avoid`: the cases it is for, and the ones where something else is better, with that something named;
+- `cost`: the number, the size of the workload and what it was compared with. It comes from `lms` or from Studio, and says when it is from Studio;
+- `notes` (optional): what the reader needs to change it safely;
+- `needs` (optional): other solutions whose functions it calls, and `see` (optional): reference files it relies on;
+- `example`: the calls in context, on the lines below, indented once more.
+
+The code after the header is only what gets pasted: plain functions over arrays, without a module table, a return or a workload. Keep it as short as the problem allows.
+
+The test is `tools/lms/tests/ID.luau`. `lms solutions check` runs it right after the code of the solution, in the same chunk, so it calls the functions as a script that pasted them would. It must fail with an error when the code is wrong: compare with a plain version or with known values. It runs with the Roblox mock, so Instance code needs a stand-in for what the mock lacks.
+
+Then run `lms solutions index` and `lms solutions check`. `check` fails on a missing or unknown key, a `see` or `needs` that names nothing, an example that does not compile, a missing or failing test, and an `INDEX.md` that is out of date.
 
 ## Bench
 

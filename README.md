@@ -1,5 +1,5 @@
 # Luau Mechanical Sympathy
-[![Luau](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FYuriYves%2Fluau-mechanical-sympathy%2Fmain%2Fskills%2Fluau-mechanical-sympathy%2Ftools%2Flms%2Fdata%2Fflags.json&query=%24.meta.luau_tag&label=Luau&color=00A2FF&logo=luau&logoColor=white)](https://github.com/luau-lang/luau/releases) [![Roblox Studio](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FYuriYves%2Fluau-mechanical-sympathy%2Fmain%2Fskills%2Fluau-mechanical-sympathy%2Ftools%2Flms%2Fdata%2Fflags.json&query=%24.meta.studio_version&label=Roblox%20Studio&color=393B3D&logo=robloxstudio&logoColor=white)](https://create.roblox.com/docs/studio) [![Cost model](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FYuriYves%2Fluau-mechanical-sympathy%2Fmain%2Fskills%2Fluau-mechanical-sympathy%2Ftools%2Flms%2Fdata%2Fmodel.json&query=%24.meta.status&label=cost%20model&color=4C9A2A)](skills/luau-mechanical-sympathy/METHODOLOGY.md) [![lms](https://github.com/YuriYves/luau-mechanical-sympathy/actions/workflows/lms.yml/badge.svg)](https://github.com/YuriYves/luau-mechanical-sympathy/actions/workflows/lms.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Version](https://img.shields.io/github/v/release/YuriYves/luau-mechanical-sympathy?label=version&color=8A2BE2)](https://github.com/YuriYves/luau-mechanical-sympathy/releases/latest) [![Luau](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FYuriYves%2Fluau-mechanical-sympathy%2Fmain%2Fskills%2Fluau-mechanical-sympathy%2Ftools%2Flms%2Fdata%2Fflags.json&query=%24.meta.luau_tag&label=Luau&color=00A2FF&logo=luau&logoColor=white)](https://github.com/luau-lang/luau/releases) [![Roblox Studio](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FYuriYves%2Fluau-mechanical-sympathy%2Fmain%2Fskills%2Fluau-mechanical-sympathy%2Ftools%2Flms%2Fdata%2Fflags.json&query=%24.meta.studio_version&label=Roblox%20Studio&color=393B3D&logo=robloxstudio&logoColor=white)](https://create.roblox.com/docs/studio) [![Cost model](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FYuriYves%2Fluau-mechanical-sympathy%2Fmain%2Fskills%2Fluau-mechanical-sympathy%2Ftools%2Flms%2Fdata%2Fmodel.json&query=%24.meta.status&label=cost%20model&color=4C9A2A)](skills/luau-mechanical-sympathy/METHODOLOGY.md) [![lms](https://github.com/YuriYves/luau-mechanical-sympathy/actions/workflows/lms.yml/badge.svg)](https://github.com/YuriYves/luau-mechanical-sympathy/actions/workflows/lms.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A skill for agents designed for optimization.
 
@@ -46,7 +46,7 @@ Copy `skills/luau-mechanical-sympathy` into your agent's skills folder and run `
 | `SKILL.md` | The entry point is how to decide whether code is hot, the order of decisions, results that flip with context |
 | `METHODOLOGY.md` | How the skill was measured and checked, and the rules for benchmarking |
 | `references/` | Topic files: time budgets, data layout, engine API costs, VM, CPU, spatial structures, simulation, numerics, encoding, cost table |
-| `solutions/` | Tested modules for common problems, each with when to use it, when not to, and what it costs |
+| `solutions/` | Short tested functions for common problems, each with when to use it, when to avoid it, and what it costs |
 | `tools/lms` | The cost predictor (C++, embeds Luau 0.750 and a Roblox mock) |
 | `tools/Bench.luau` | A benchmark module for Studio |
 | `tools/calibration` | The scripts and Studio measurements behind the cost model, and how to recalibrate it |
@@ -60,16 +60,16 @@ As an [MCP server](skills/luau-mechanical-sympathy/references/tools.md#as-an-mcp
 - Prompts, which you start yourself (in Claude Code they are slash commands): `optimize`, `line_costs`, `design` and `review`.
 
 ## Solutions
-`solutions/` is a catalog of modules for problems that come up again and again in Roblox performance work: sparse sets for activity lists, a spatial hash grid, an influence field, a bank of damped springs solved in closed form, time slicer, priority queue for update scheduling, signed distance functions, Motor6D-driven parts, batched EditableMesh writes, network snapshots packed into buffers, and interactive grass chunk built from several of them.
+`solutions/` is a catalog of short functions for problems that come up again and again in Roblox performance work: sparse sets for activity lists, a spatial hash grid, an influence field, a bank of damped springs solved in closed form, time slicer, priority queue for update scheduling, signed distance functions, Motor6D-driven parts, batched EditableMesh writes, network snapshots packed into buffers, directions packed in 4 bytes, and interactive grass chunk built from several of them.
 
-Each solution is a folder with the module, a `SOLUTION.md`, a test, and usually a benchmark. The agent reads them through `lms` instead of opening files one by one:
+Each solution is one file: what it is for, when to avoid it, what it costs, an example, and the functions to copy into the script that needs them. The tests are kept apart, in `tools/lms/tests`, and run with every new Luau version. The agent reads the solutions through `lms` instead of opening files one by one:
 ```
 lms solutions list [WORDS...]   list every solution, or those matching the words
-lms solutions get ID            explanation and source
-lms solutions get ID --code     only the source
+lms solutions get ID            explanation, example and code
+lms solutions get ID --code     only the code
 lms solutions get ID --doc      only the explanation
 lms solutions list --sync       the latest catalog from this repository, marking new and changed solutions
-lms solutions check             validate every solution and run its tests and benchmarks
+lms solutions check             validate every solution and run its test
 lms solutions index             regenerate solutions/INDEX.md
 ```
 `--sync` keeps a small sparse clone of this repository's `solutions` folder next to `lms`, so an installed copy of the skill can use solutions added after it was installed. To add a solution, follow the format in [`references/tools.md`](skills/luau-mechanical-sympathy/references/tools.md#adding-a-solution) and run `lms solutions check` before committing.

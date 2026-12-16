@@ -30,12 +30,12 @@ namespace lms {
 
     commands:
       list [WORDS...]   every solution, one line each (the default); WORDS filter by id, title, summary, tags
-      get ID            the explanation and the source of one solution
-      check             validate every solution and run its test and benchmark
-      index             rewrite solutions/INDEX.md from the solutions' front matter
+      get ID            one solution: when to use it, what it costs, and its code
+      check             validate every solution and run its test
+      index             rewrite solutions/INDEX.md from the solutions' headers
 
     options:
-      --code            get: only the module source
+      --code            get: only the code
       --doc             get: only the explanation
       --tag TAG         list: only solutions with this tag
       --json            machine-readable output
@@ -45,9 +45,8 @@ namespace lms {
     )";
 
 		constexpr const char *kRepoSolutions = "skills/luau-mechanical-sympathy/solutions";
-		const std::vector<std::string> kRequiredKeys = {"id", "title", "summary", "tags", "module", "test"};
-		const std::vector<std::string> kRequiredSections = {"## When to use", "## When not to use", "## How it works",
-			"## Cost", "## Usage"};
+		const std::vector<std::string> kRequiredKeys = {"title", "summary", "tags", "use", "avoid", "cost", "example"};
+		const std::set<std::string> kOptionalKeys = {"notes", "see", "needs"};
 
 		struct Arguments {
 			std::string command = "list";
@@ -62,21 +61,23 @@ namespace lms {
 		};
 
 		struct Solution {
-			fs::path dir;
+			fs::path file;
 			std::map<std::string, std::string> fields;
-			/// The values as written, with their quotes.
-			std::map<std::string, std::string> raw;
 			std::vector<std::string> tags;
 			std::vector<std::string> see;
-			std::vector<std::string> dependencies;
-			std::string body;
+			/// Solutions whose functions this one calls.
+			std::vector<std::string> needs;
+			/// What comes after the header.
+			std::string code;
+			/// Lines of the file before the code.
+			int headerLines = 0;
 			std::vector<std::string> problems;
 
 			std::string get(const std::string &Key) const {
 				auto It = fields.find(Key);
 				return It == fields.end() ? std::string() : It->second;
 			}
-			std::string id() const { return get("id").empty() ? dir.filename().string() : get("id"); }
+			std::string id() const { return file.stem().string(); }
 		};
 
 		//===----------------------------------------------------------------------===//
@@ -107,45 +108,19 @@ namespace lms {
 			return B == std::string::npos ? std::string() : S.substr(B, E - B + 1);
 		}
 
-		std::string unquote(const std::string &S) {
-			if (S.size() >= 2 && (S.front() == '"' || S.front() == '\'') && S.back() == S.front())
-				return S.substr(1, S.size() - 2);
-			return S;
-		}
-
 		std::string lower(std::string S) {
 			for (char &C : S)
 				C = char(std::tolower(static_cast<unsigned char>(C)));
 			return S;
 		}
 
-		/// Why a YAML parser would refuse or misread \p Value as a plain string, or "". lms reads everything after the first colon, so it would not notice by itself.
-		std::string yamlProblem(const std::string &Value) {
-			if (Value.empty() || (Value.front() == '[' && Value.back() == ']'))
-				return "";
-			char Quote = Value.front();
-			if (Quote == '"' || Quote == '\'') {
-				if (Value.size() < 2 || Value.back() != Quote)
-					return "opens with a quote that does not close at the end";
-				return unquote(Value).find_first_of(Quote == '"' ? "\"\\" : "'") == std::string::npos ? "" : "holds its own quote character, use the other one";
-			}
-			if (std::string("[]{}>|*&!%@`#,?-").find(Quote) != std::string::npos)
-				return "starts with a character YAML reserves, put it in quotes";
-			if (Value.find(": ") != std::string::npos || Value.back() == ':')
-				return "has a ': ', put it in quotes";
-			return Value.find(" #") == std::string::npos ? "" : "has a ' #', which starts a comment, put it in quotes";
-		}
-
-		/// "[a, b, c]" or "a, b, c" -> {a, b, c}.
-		std::vector<std::string> parseList(std::string S) {
-			S = trim(S);
-			if (!S.empty() && S.front() == '[' && S.back() == ']')
-				S = S.substr(1, S.size() - 2);
+		/// "a, b, c" -> {a, b, c}.
+		std::vector<std::string> parseList(const std::string &S) {
 			std::vector<std::string> Out;
 			std::stringstream In(S);
 			for (std::string Item; std::getline(In, Item, ',');)
 				if (!trim(Item).empty())
-					Out.push_back(unquote(trim(Item)));
+					Out.push_back(trim(Item));
 			return Out;
 		}
 
@@ -160,48 +135,39 @@ namespace lms {
 		// Loading
 		//===----------------------------------------------------------------------===//
 
-		Solution loadSolution(const fs::path &Dir) {
+		/// Reads a solution: a Luau file that starts with a --[[ ]] header of `key: value` lines, where the example takes the lines below its key.
+		Solution loadSolution(const fs::path &File) {
 			Solution S;
-			S.dir = Dir;
-			fs::path Doc = Dir / "SOLUTION.md";
-			if (!fs::is_regular_file(Doc)) {
-				S.problems.push_back("no SOLUTION.md");
+			S.file = File;
+			std::string Text = readText(File);
+			size_t End = Text.find("\n]]\n");
+			if (Text.rfind("--[[\n", 0) != 0 || End == std::string::npos) {
+				S.problems.push_back("does not start with a --[[ ]] header");
 				return S;
 			}
-			std::string Text = readText(Doc);
-			if (Text.rfind("---\n", 0) != 0) {
-				S.problems.push_back("SOLUTION.md does not start with a --- front matter block");
-				S.body = Text;
-				return S;
-			}
-			size_t End = Text.find("\n---\n", 3);
-			if (End == std::string::npos) {
-				S.problems.push_back("front matter is not closed with ---");
-				return S;
-			}
-			std::stringstream Front(Text.substr(4, End - 3));
-			for (std::string Line; std::getline(Front, Line);) {
-				if (trim(Line).empty() || trim(Line)[0] == '#')
-					continue;
-				size_t Colon = Line.find(':');
-				if (Colon == std::string::npos) {
-					S.problems.push_back("front matter line without a key: " + Line);
+			std::stringstream Header(Text.substr(5, End - 4));
+			std::string Key;
+			for (std::string Line; std::getline(Header, Line);) {
+				if (Line.rfind("\t\t", 0) == 0 && Key == "example") {
+					S.fields[Key] += Line.substr(2) + "\n";
 					continue;
 				}
-				std::string Key = trim(Line.substr(0, Colon));
-				std::string Value = trim(Line.substr(Colon + 1));
-				if (Key == "tags")
-					S.tags = parseList(Value);
-				else if (Key == "see")
-					S.see = parseList(Value);
-				else if (Key == "requires")
-					S.dependencies = parseList(Value);
-				S.fields[Key] = unquote(Value);
-				S.raw[Key] = Value;
+				if (trim(Line).empty())
+					continue;
+				size_t Colon = Line.find(':');
+				Key = trim(Line.substr(0, Colon));
+				if (Colon == std::string::npos || (!kOptionalKeys.count(Key) && std::find(kRequiredKeys.begin(), kRequiredKeys.end(), Key) == kRequiredKeys.end())) {
+					S.problems.push_back("header line without a known key: " + trim(Line));
+					continue;
+				}
+				S.fields[Key] = trim(Line.substr(Colon + 1));
 			}
-			S.body = Text.substr(End + 5);
-			while (!S.body.empty() && S.body.front() == '\n')
-				S.body.erase(S.body.begin());
+			S.tags = parseList(S.get("tags"));
+			S.see = parseList(S.get("see"));
+			S.needs = parseList(S.get("needs"));
+			size_t Code = Text.find_first_not_of('\n', End + 4);
+			S.code = Code == std::string::npos ? "" : Text.substr(Code);
+			S.headerLines = int(std::count(Text.begin(), Text.begin() + std::min(Code, Text.size()), '\n'));
 			return S;
 		}
 
@@ -210,7 +176,7 @@ namespace lms {
 				throw std::runtime_error("no solutions folder at " + Root.string());
 			std::vector<Solution> All;
 			for (const fs::directory_entry &E : fs::directory_iterator(Root))
-				if (E.is_directory() && E.path().filename().string()[0] != '.')
+				if (E.is_regular_file() && E.path().extension() == ".luau")
 					All.push_back(loadSolution(E.path()));
 			std::sort(All.begin(), All.end(), [](const Solution &A, const Solution &B) { return A.id() < B.id(); });
 			return All;
@@ -232,19 +198,6 @@ namespace lms {
 		/// Brings a sparse clone of the repository's solutions folder up to date and returns that folder.
 		fs::path syncSolutions(const std::string &Repo) {
 			return (syncRepoFolder(Repo, kRepoSolutions, "solutions-remote") / kRepoSolutions).make_preferred();
-		}
-
-		/// Text of every file of a solution, to tell whether two copies differ.
-		std::string fingerprint(const Solution &S) {
-			std::string Out;
-			std::vector<fs::path> Files;
-			for (const fs::directory_entry &E : fs::recursive_directory_iterator(S.dir))
-				if (E.is_regular_file())
-					Files.push_back(E.path());
-			std::sort(Files.begin(), Files.end());
-			for (const fs::path &F : Files)
-				Out += fs::relative(F, S.dir).generic_string() + "\n" + readText(F) + "\n";
-			return Out;
 		}
 
 		//===----------------------------------------------------------------------===//
@@ -272,10 +225,12 @@ namespace lms {
 			json::Value &See = V.set("see", json::Value::makeArray());
 			for (const std::string &T : S.see)
 				See.push(json::Value::makeString(T));
-			json::Value &Requires = V.set("requires", json::Value::makeArray());
-			for (const std::string &T : S.dependencies)
-				Requires.push(json::Value::makeString(T));
-			V.set("module", json::Value::makeString((S.dir / S.get("module")).string()));
+			json::Value &Needs = V.set("needs", json::Value::makeArray());
+			for (const std::string &T : S.needs)
+				Needs.push(json::Value::makeString(T));
+			for (const char *Key : {"use", "avoid", "cost", "notes", "example"})
+				V.set(Key, json::Value::makeString(S.get(Key)));
+			V.set("file", json::Value::makeString(S.file.string()));
 			return V;
 		}
 
@@ -286,7 +241,7 @@ namespace lms {
 			if (Local) {
 				for (const Solution &S : All) {
 					const Solution *Mine = findSolution(*Local, S.id());
-					Status[S.id()] = !Mine ? "new" : fingerprint(*Mine) != fingerprint(S) ? "changed" : "";
+					Status[S.id()] = !Mine ? "new" : readText(Mine->file) != readText(S.file) ? "changed" : "";
 				}
 				for (const Solution &S : *Local)
 					if (!findSolution(All, S.id()))
@@ -345,105 +300,135 @@ namespace lms {
 			throw std::runtime_error("no solution '" + Id + "'" + (Near.empty() ? "" : "; did you mean:" + Near));
 		}
 
-		std::string sourceText(const Solution &S, const std::string &Code) {
-			return "\n## Source: " + S.get("module") + "\n\n" + (S.dir / S.get("module")).string() + "\n\n```luau\n" + Code + "```\n";
+		/// The header as Markdown.
+		std::string docText(const Solution &S) {
+			std::string Out = "# " + S.get("title") + "\n\n" + S.get("summary") + "\n";
+			for (const auto &[Key, Label] : {std::pair("use", "Use it for"), {"avoid", "Avoid it for"}, {"cost", "Cost"}, {"notes", "Notes"}, {"see", "See"}})
+				if (!S.get(Key).empty())
+					Out += "\n" + std::string(Label) + ": " + S.get(Key) + "\n";
+			return Out + "\n```luau\n" + S.get("example") + "```\n";
+		}
+
+		/// A piece of a chunk put together from several files, to say where a line came from.
+		struct Piece {
+			fs::path file;
+			/// Lines of the chunk before it, and lines of its file before it.
+			int chunkLine, fileLine;
+		};
+
+		/// The code of \p S after the code of the solutions it needs, ready to paste.
+		std::string fullCode(const Solution &S, const std::vector<Solution> &All, std::vector<Piece> *Pieces = nullptr) {
+			std::string Out;
+			std::vector<const Solution *> Order;
+			for (const std::string &Id : S.needs)
+				Order.push_back(&requireSolution(All, Id));
+			Order.push_back(&S);
+			for (const Solution *P : Order) {
+				if (Order.size() > 1)
+					Out += (Out.empty() ? "" : "\n") + ("-- " + P->id() + "\n\n");
+				if (Pieces)
+					Pieces->push_back({P->file, int(std::count(Out.begin(), Out.end(), '\n')), P->headerLines});
+				Out += P->code;
+			}
+			return Out;
+		}
+
+		std::string getText(const Solution &S, const std::vector<Solution> &All, const std::string &Part) {
+			if (Part == "code")
+				return fullCode(S, All);
+			std::string Out = docText(S);
+			if (Part == "doc")
+				return Out;
+			return Out + "\nThe functions, to copy into the script that calls them (with `--!optimize 2` at its top Luau inlines the small ones):\n\n```luau\n" + fullCode(S, All) + "```\n";
 		}
 
 		int runGet(const Arguments &A, const fs::path &Root) {
 			if (A.words.size() != 1)
 				throw std::runtime_error("get needs one solution id (see lms solutions list)");
 			std::vector<Solution> All = loadAll(Root);
-			const Solution *S = &requireSolution(All, A.words[0]);
-			fs::path Module = S->dir / S->get("module");
-			std::string Code = readText(Module);
-
+			const Solution &S = requireSolution(All, A.words[0]);
 			if (A.json) {
-				json::Value V = toJson(*S);
-				if (!A.code)
-					V.set("doc", json::Value::makeString(S->body));
+				json::Value V = toJson(S);
 				if (!A.doc)
-					V.set("code", json::Value::makeString(Code));
+					V.set("code", json::Value::makeString(fullCode(S, All)));
 				std::printf("%s\n", json::dump(V, 1).c_str());
 				return 0;
 			}
-			if (A.code) {
-				std::fputs(Code.c_str(), stdout);
-				return 0;
-			}
-			std::fputs(S->body.c_str(), stdout);
-			if (!S->dependencies.empty())
-				std::printf("\nRequires the solutions %s, as sibling modules (lms solutions get ID --code for each).\n",
-					join(S->dependencies, ", ").c_str());
-			if (A.doc)
-				return 0;
-			std::fputs(sourceText(*S, Code).c_str(), stdout);
+			std::fputs(getText(S, All, A.code ? "code" : A.doc ? "doc" : "").c_str(), stdout);
 			return 0;
 		}
 
 		std::string indexText(const std::vector<Solution> &All) {
 			std::string Out = "# Solutions\n\n"
-				"Generated by `lms solutions index` from each solution's front matter. Do not edit by hand.\n\n"
+				"Generated by `lms solutions index` from the header of each solution. Do not edit by hand.\n\n"
 				"| Solution | What it does | Tags |\n| :-- | :-- | :-- |";
 			for (const Solution &S : All)
-				Out += "\n| [" + S.id() + "](" + S.dir.filename().generic_string() + "/SOLUTION.md) | " + S.get("summary") +
+				Out += "\n| [" + S.id() + "](" + S.file.filename().string() + ") | " + S.get("summary") +
 					" | " + join(S.tags, ", ") + " |";
 			return Out;
 		}
 
 		/// Problems with one solution, without running anything.
-		std::vector<std::string> validate(const Solution &S, const std::set<std::string> &References,
-			const std::vector<Solution> &All) {
+		std::vector<std::string> validate(const Solution &S, const std::set<std::string> &References, const std::vector<Solution> &All) {
 			std::vector<std::string> P = S.problems;
 			if (!P.empty())
 				return P;
 			for (const std::string &K : kRequiredKeys)
 				if (S.get(K).empty())
-					P.push_back("front matter has no '" + K + "'");
-			for (const auto &[Key, Value] : S.raw)
-				if (std::string Why = yamlProblem(Value); !Why.empty())
-					P.push_back("front matter is not valid YAML: " + Key + " " + Why);
-			if (S.get("id") != S.dir.filename().string())
-				P.push_back("id '" + S.get("id") + "' differs from its folder name");
-			for (const char *Key : {"module", "test", "bench"})
-				if (!S.get(Key).empty() && !fs::is_regular_file(S.dir / S.get(Key)))
-					P.push_back(std::string(Key) + " file " + S.get(Key) + " is missing");
-			for (const std::string &Section : kRequiredSections)
-				if (S.body.find("\n" + Section + "\n") == std::string::npos && S.body.rfind(Section + "\n", 0) != 0)
-					P.push_back("SOLUTION.md has no '" + Section + "' section");
-			if (S.body.rfind("# ", 0) != 0)
-				P.push_back("SOLUTION.md body does not start with a '# ' title");
+					P.push_back("the header has no '" + K + "'");
+			if (S.code.empty())
+				P.push_back("no code after the header");
 			for (const std::string &Ref : S.see)
 				if (!References.count(Ref))
 					P.push_back("see: no reference named " + Ref);
-			for (const std::string &Id : S.dependencies)
+			for (const std::string &Id : S.needs)
 				if (!findSolution(All, Id))
-					P.push_back("requires: no solution named " + Id);
-			// Relative links in the explanation must point at files that exist.
-			for (size_t At = S.body.find("]("); At != std::string::npos; At = S.body.find("](", At + 2)) {
-				size_t End = S.body.find(')', At + 2);
-				if (End == std::string::npos)
-					break;
-				std::string Target = S.body.substr(At + 2, End - At - 2);
-				Target = Target.substr(0, Target.find('#'));
-				if (Target.empty() || Target.find("://") != std::string::npos)
-					continue;
-				if (!fs::exists(S.dir / fs::path(Target)))
-					P.push_back("SOLUTION.md links to a missing file: " + Target);
-			}
+					P.push_back("needs: no solution named " + Id);
 			return P;
 		}
 
-		/// Runs a Luau file (the test or the bench) with the Roblox mock; returns an error or "".
-		std::string runLuau(const fs::path &File) {
+		/// Compiles a chunk and, with \p Execute, runs it with the Roblox mock; returns an error or "". Line numbers in the error are those of the files the chunk came from.
+		std::string runChunk(const std::string &Text, const std::vector<Piece> &Pieces, bool Execute) {
+			const std::string Name = "solution";
 			try {
 				RuntimeOptions Options;
 				Runtime R(Options, embeddedMock());
-				R.load(readText(File), File.string());
-				R.execute();
+				R.load(Text, Name);
+				if (Execute)
+					R.execute();
 				return "";
 			} catch (const std::exception &E) {
-				return E.what();
+				std::string Error = E.what();
+				for (size_t At = Error.find(Name + ":"); At != std::string::npos; At = Error.find(Name + ":", At + 1)) {
+					char *End = nullptr;
+					long Line = std::strtol(Error.c_str() + At + Name.size() + 1, &End, 10);
+					const Piece *From = nullptr;
+					for (const Piece &P : Pieces)
+						if (Line > P.chunkLine)
+							From = &P;
+					if (From)
+						Error.replace(At, size_t(End - Error.c_str()) - At, From->file.filename().string() + ":" + std::to_string(Line - From->chunkLine + From->fileLine));
+				}
+				return Error;
 			}
+		}
+
+		/// Compiles the example of a solution after its code, then runs the test the same way: a test calls the functions as a script that pasted them would.
+		std::vector<std::string> test(const Solution &S, const std::vector<Solution> &All, const fs::path &File) {
+			std::vector<std::string> P;
+			std::vector<Piece> Pieces;
+			std::string Code = fullCode(S, All, &Pieces);
+			Pieces.push_back({"example", int(std::count(Code.begin(), Code.end(), '\n')), 0});
+			if (std::string Error = runChunk(Code + S.get("example"), Pieces, false); !Error.empty())
+				P.push_back(Error);
+			if (!fs::is_regular_file(File)) {
+				P.push_back("no test at " + File.string());
+				return P;
+			}
+			Pieces.back().file = "test of " + S.id();
+			if (std::string Error = runChunk(Code + readText(File), Pieces, true); !Error.empty())
+				P.push_back(Error);
+			return P;
 		}
 
 		int runCheck(const Arguments &A, const fs::path &Root) {
@@ -455,22 +440,14 @@ namespace lms {
 					References.insert(E.path().filename().string());
 
 			int Failed = 0;
-			std::set<std::string> Seen;
+			fs::path Tests = Root.parent_path() / "tools" / "lms" / "tests";
 			json::Value Results = json::Value::makeArray();
 			for (const Solution &S : All) {
 				std::vector<std::string> P = validate(S, References, All);
-				if (!Seen.insert(S.id()).second)
-					P.push_back("duplicate id");
 				double Ms = 0;
 				if (P.empty()) {
 					auto Start = std::chrono::steady_clock::now();
-					for (const char *Key : {"test", "bench"}) {
-						if (S.get(Key).empty())
-							continue;
-						std::string Error = runLuau(S.dir / S.get(Key));
-						if (!Error.empty())
-							P.push_back(S.get(Key) + ": " + Error);
-					}
+					P = test(S, All, Tests / S.file.filename());
 					Ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - Start).count();
 				}
 				Failed += !P.empty();
@@ -570,14 +547,7 @@ namespace lms {
 
 	std::string solutionText(const std::string &Id, const std::string &Part) {
 		std::vector<Solution> All = loadAll(localSolutions());
-		const Solution &S = requireSolution(All, Id);
-		std::string Code = Part == "doc" ? "" : readText(S.dir / S.get("module"));
-		if (Part == "code")
-			return Code;
-		std::string Out = S.body;
-		if (!S.dependencies.empty())
-			Out += "\nRequires the solutions " + join(S.dependencies, ", ") + ", as sibling modules.\n";
-		return Part == "doc" ? Out : Out + sourceText(S, Code);
+		return getText(requireSolution(All, Id), All, Part);
 	}
 
 	int runSolutions(int Argc, char **Argv) {
@@ -589,8 +559,11 @@ namespace lms {
 		fs::path Local = A.dir.empty() ? fs::path() : A.dir;
 		auto LocalRoot = [&]() { return Local.empty() ? (Local = localSolutions()) : Local; };
 
-		if (A.command == "check")
-			return runCheck(A, A.sync ? syncSolutions(A.repo) : LocalRoot());
+		if (A.command == "check") {
+			if (A.sync)
+				throw std::runtime_error("check runs the tests of this copy; it takes no --sync");
+			return runCheck(A, LocalRoot());
+		}
 		if (A.command == "index") {
 			if (A.sync)
 				throw std::runtime_error("index writes the local folder; it takes no --sync");

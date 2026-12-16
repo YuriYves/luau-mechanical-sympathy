@@ -144,8 +144,10 @@ def tools(s):
 	assert s.data["matched"] and len(s.data["solutions"]) >= 2
 	s.ok("lms_solutions", "No solution matches", "sdf:", query="zzz")
 	assert not s.data["matched"]
-	s.ok("lms_solutions", "## When not to use", "```luau", "\tlocal", id="sparse-set")
-	assert "## When" not in s.ok("lms_solutions", "return", id="sparse-set", part="code")
+	s.ok("lms_solutions", "Avoid it for: ", "```luau", "const function ADD(", id="sparse-set")
+	assert "Avoid" not in s.ok("lms_solutions", "const function ADD(", id="sparse-set", part="code")
+	# The code of the solutions it needs comes with it.
+	s.ok("lms_solutions", "const function SPLAT(", "const function COEFFICIENTS(", "const function UPDATE(", id="grass-chunk", part="code")
 	s.ok("lms_reference", "vm: ", "costs: ")
 	assert {"vm", "costs", "guide"} <= {t["topic"] for t in s.data["topics"]}
 	s.ok("lms_reference", "get Position", find="Position", topic="costs")

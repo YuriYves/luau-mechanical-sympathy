@@ -19,16 +19,15 @@ Usage is in [tools.md](references/tools.md).
 
 ## Solutions
 
-`solutions/` holds modules that were written for this skill, tested, and measured: activity lists, spatial queries, damped springs, time slicing, priority queues, signed distances, joints and mesh batching, network snapshots, and a complete interactive grass chunk built from several of them. Each comes with when to use it, when not to, how it works and what it costs.
+`solutions/` holds short functions that were written for this skill, tested and measured: activity lists, spatial queries, damped springs, time slicing, priority queues, signed distances, joints and mesh batching, network snapshots, packed directions, and a complete interactive grass chunk. Each is one file: what it is for, when to avoid it, what it costs, an example, and the code.
 
 Before writing one of these structures yourself, look for it:
 ```
 lms solutions list                 everything, one line each
 lms solutions list grass           filter by words in the id, title, summary or tags
-lms solutions get ID --doc         when to use it and what it costs
-lms solutions get ID --code        the module, to save into the project
+lms solutions get ID               when to use it, what it costs, an example and the code
 ```
-Read `--doc` before `--code`: the "When not to use" section is often the answer. Adapt the module to the project (names, requires, the fields it actually needs) instead of pasting it blindly, and keep its test passing if you change it. Add `--sync` to read the newest version from the skill's GitHub repository when this copy may be old. The full list of commands is in [tools.md](references/tools.md#solutions), and the generated catalog is [solutions/INDEX.md](solutions/INDEX.md).
+Read what it says to avoid first: that is often the answer. Then copy the functions into the script that calls them and change them to fit: names, fields, constants, the body of the loop. They are plain functions over arrays so that Luau can inline them and you can see every line you pay for; a module would put a call and a table lookup in front of each. They need no benchmark of their own, but a version you changed is new code: score it. Add `--sync` to read the newest version from the skill's GitHub repository when this copy may be old. The full list of commands is in [tools.md](references/tools.md#solutions), and the generated catalog is [solutions/INDEX.md](solutions/INDEX.md).
 
 ## How to work
 

@@ -44,7 +44,7 @@ The model's known blind spots are listed in [tools.md](references/tools.md): no 
 
 ## How the solutions were checked
 
-Each solution in [solutions/](solutions/) has a test that `lms solutions check` runs: it loads the module, exercises it against a plain reference implementation or known values, and fails on any mismatch. The costs in a solution's notes come from `lms` on its workload file, or from `Bench` measurements already in the references, and say which. When a solution changes, `lms solutions check` must pass before it is published.
+Each solution in [solutions/](solutions/) has a test in `tools/lms/tests/` that `lms solutions check` runs on every change and with every new Luau version: it calls the solution's functions, compares them with a plain reference implementation or known values, and fails on any mismatch. The costs in a solution's header were measured once, with `lms` on the workload they name or with `Bench` in Studio, and say when they are from Studio. When a solution changes, `lms solutions check` must pass before it is published.
 
 ## Predict, then measure
 
