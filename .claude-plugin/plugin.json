@@ -1,0 +1,11 @@
+{
+	"name": "luau-mechanical-sympathy",
+	"displayName": "Luau Mechanical Sympathy",
+	"description": "Know what each line of Luau costs in Roblox: the skill, the cost predictor as an MCP server, and a catalog of tested solutions",
+	"author": {"name": "YuriYves", "url": "https://github.com/YuriYves"},
+	"homepage": "https://github.com/YuriYves/luau-mechanical-sympathy",
+	"repository": "https://github.com/YuriYves/luau-mechanical-sympathy",
+	"license": "MIT",
+	"keywords": ["roblox", "luau", "performance", "optimization", "mcp"],
+	"mcpServers": "https://github.com/YuriYves/luau-mechanical-sympathy/releases/download/v1.6.0/luau-mechanical-sympathy.mcpb"
+}

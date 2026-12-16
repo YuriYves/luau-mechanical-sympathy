@@ -4,6 +4,7 @@
                              Prints KEY=VALUE lines (current, studio, target, bump); writes them to
                              $GITHUB_OUTPUT when it is set.
   python release.py bump T   move LUAU_TAG in ../lms/build.sh to T
+  python release.py version  raise the last number of lms's version, so that merging publishes a release
   python release.py flags [--keep]
                              after ../lms/update_flags.sh: keep the old flags.json if no value changed, so a new
                              read date alone opens no pull request (--keep: always take the new one, after a bump)
@@ -65,6 +66,18 @@ def bump(tag):
 	text = open(BUILD_SH, encoding="utf-8").read()
 	open(BUILD_SH, "w", encoding="utf-8", newline="\n").write(
 		re.sub(r'^LUAU_TAG="[^"]+"', f'LUAU_TAG="{tag}"', text, count=1, flags=re.M))
+
+
+def next_version():
+	cmake, plugin = os.path.join(common.LMS_DIR, "CMakeLists.txt"), os.path.join(git_root(), ".claude-plugin", "plugin.json")
+	old = re.search(r"project\(lms VERSION ([\d.]+)", open(cmake, encoding="utf-8").read()).group(1)
+	major, middle, last = old.split(".")
+	new = f"{major}.{middle}.{int(last) + 1}"
+	for path, before, after in ((cmake, f"VERSION {old}", f"VERSION {new}"), (plugin, f"/v{old}/", f"/v{new}/")):
+		text = open(path, encoding="utf-8").read()
+		assert text.count(before) == 1, path
+		open(path, "w", encoding="utf-8", newline="\n").write(text.replace(before, after))
+	output(version=new)
 
 
 def flag_values(text):
@@ -164,6 +177,8 @@ if __name__ == "__main__":
 		plan()
 	elif cmd == "bump" and len(sys.argv) > 2:
 		bump(sys.argv[2])
+	elif cmd == "version":
+		next_version()
 	elif cmd == "flags":
 		flags("--keep" in sys.argv)
 	elif cmd == "report" and len(sys.argv) > 2:

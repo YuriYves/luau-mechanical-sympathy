@@ -9,7 +9,35 @@ It teaches an agent when Roblox Luau code is worth making faster, which change w
 > How every number in the skill was measured or checked, how the cost model was fitted and validated, and how to measure your own code are in [`METHODOLOGY.md`](skills/luau-mechanical-sympathy/METHODOLOGY.md).
 
 ## Installation
-Copy `skills/luau-mechanical-sympathy` into your agent's skills folder. The first time the skill runs, the agent builds the `lms` tool with `tools/lms/build.sh` (git, CMake, Ninja and a C++17 compiler are needed).
+There are two parts: the skill, which teaches the agent when and how to optimize, and an MCP server (`lms`), which gives it the tools. Every way below installs both, except the one for the Claude Desktop chat.
+
+### Claude Code
+In the terminal, in VS Code or in the Code tab of Claude Desktop:
+```
+/plugin install luau-mechanical-sympathy --marketplace YuriYves/luau-mechanical-sympathy
+```
+This installs the skill and downloads the server for Windows, macOS or Linux, with nothing to compile. Run `/reload-plugins` or start a new session, and `/mcp` should list `lms`. Before Claude Code 2.1.275, use two commands:
+```
+/plugin marketplace add YuriYves/luau-mechanical-sympathy
+/plugin install luau-mechanical-sympathy@luau-mechanical-sympathy
+```
+To update it later, run `claude plugin update luau-mechanical-sympathy@luau-mechanical-sympathy`.
+
+### Claude Desktop (chat)
+Download `luau-mechanical-sympathy.mcpb` from the [latest release](https://github.com/YuriYves/luau-mechanical-sympathy/releases/latest) and open it with Claude Desktop. It brings the server with its tools, the solutions and the reference files.
+
+### Codex, Cursor and other agents
+1. Download the zip for your system from the [latest release](https://github.com/YuriYves/luau-mechanical-sympathy/releases/latest) and extract it in your agent's skills folder. `lms` is already built inside it.
+2. Register the server in your agent's MCP settings, with the full path of the folder you extracted (`lms.exe` on Windows):
+```json
+{"mcpServers": {"lms": {"command": "/path/to/luau-mechanical-sympathy/tools/lms/build/lms", "args": ["mcp"]}}}
+```
+In Codex, `codex mcp add lms -- /path/to/luau-mechanical-sympathy/tools/lms/build/lms mcp` does the same.
+
+The binaries are not signed. If macOS blocks `lms`, run `xattr -dr com.apple.quarantine luau-mechanical-sympathy` in the folder where you extracted it.
+
+### From source
+Copy `skills/luau-mechanical-sympathy` into your agent's skills folder and run `tools/lms/build.sh` (git, CMake, Ninja and a C++17 compiler are needed). Then register the server as above.
 
 ## What's inside
 
@@ -26,7 +54,10 @@ Copy `skills/luau-mechanical-sympathy` into your agent's skills folder. The firs
 ## Usage
 `lms` runs a Luau file in an instrumented Luau VM and predicts its cost in Roblox, in *VM cycles* (we measure 1 cycle as the cost of `LOADNIL`, about 1.25 ns on the calibration machine). `lms score FILE --per N` gives the cost per call and its share of a frame. `lms compare A B` says whether one version is significantly faster, with a confidence. `Bench.luau` does the same comparison by timing the real code inside Roblox Studio.
 
-`lms mcp` offers the same as an [MCP server](skills/luau-mechanical-sympathy/references/tools.md#as-an-mcp-server), so any agent that speaks MCP finds the tools by itself: the cost of each line, comparing two versions, what the compiler did, the solutions and the reference files.
+As an [MCP server](skills/luau-mechanical-sympathy/references/tools.md#as-an-mcp-server) (`lms mcp`), the agent finds all of this by itself:
+- Tools, which answer in JSON: `lms_score` (the cost of each line), `lms_compare`, `lms_compiler` (what Luau inlined, unrolled or made a builtin), `lms_solutions` and `lms_reference`.
+- Resources: every solution and reference file, such as `lms://solutions/sdf` and `lms://reference/costs`.
+- Prompts, which you start yourself (in Claude Code they are slash commands): `optimize`, `line_costs`, `design` and `review`.
 
 ## Solutions
 `solutions/` is a catalog of modules for problems that come up again and again in Roblox performance work: sparse sets for activity lists, a spatial hash grid, an influence field, a bank of damped springs solved in closed form, time slicer, priority queue for update scheduling, signed distance functions, Motor6D-driven parts, batched EditableMesh writes, network snapshots packed into buffers, and interactive grass chunk built from several of them.

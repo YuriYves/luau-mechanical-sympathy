@@ -1,0 +1,13 @@
+{
+	"name": "luau-mechanical-sympathy",
+	"description": "Measured costs of Luau code in Roblox, for agents",
+	"owner": {"name": "YuriYves"},
+	"plugins": [
+		{
+			"name": "luau-mechanical-sympathy",
+			"source": "./",
+			"description": "Know what each line of Luau costs in Roblox: the skill, the cost predictor as an MCP server, and a catalog of tested solutions",
+			"category": "development"
+		}
+	]
+}

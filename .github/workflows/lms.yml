@@ -1,12 +1,13 @@
 # Builds lms on Linux (gcc and clang), macOS (Apple clang) and Windows (MSYS2 gcc), runs the solution tests, and runs lms build on each runner: its factors against the calibration machine show how other CPUs and compilers move the costs, and appear as notices on the run.
+# Then it packs the skill with the three binaries, installs the packages on each system as a user would, and, on main, publishes them as a release when the version in CMakeLists.txt has none yet.
 name: lms
 
 on:
   push:
     branches: [main]
-    paths: ["skills/**", ".github/workflows/lms.yml"]
+    paths: ["skills/**", ".claude-plugin/**", ".github/workflows/lms.yml"]
   pull_request:
-    paths: ["skills/**", ".github/workflows/lms.yml"]
+    paths: ["skills/**", ".claude-plugin/**", ".github/workflows/lms.yml"]
   workflow_dispatch:
 
 jobs:
@@ -17,10 +18,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux gcc, os: ubuntu-latest, cxx: g++, shell: bash }
+          - { name: Linux gcc, os: ubuntu-latest, cxx: g++, shell: bash, binary: lms-linux, flags: "-DCMAKE_EXE_LINKER_FLAGS=-static" }
           - { name: Linux clang, os: ubuntu-latest, cxx: clang++, shell: bash }
-          - { name: macOS clang, os: macos-latest, cxx: clang++, shell: bash }
-          - { name: Windows MSYS2 gcc, os: windows-latest, cxx: g++, shell: "msys2 {0}" }
+          - { name: macOS clang, os: macos-latest, cxx: clang++, shell: bash, binary: lms-macos, flags: "-DCMAKE_OSX_ARCHITECTURES='arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0" }
+          - { name: Windows MSYS2 gcc, os: windows-latest, cxx: g++, shell: "msys2 {0}", binary: lms.exe }
     defaults:
       run:
         shell: ${{ matrix.shell }}
@@ -46,7 +47,7 @@ jobs:
           install: git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
 
       - name: Build
-        run: bash build.sh
+        run: bash build.sh ${{ matrix.flags }}
 
       - name: Version
         run: build/lms --version
@@ -65,3 +66,124 @@ jobs:
           factors="$(grep '^common' profile.txt | tr -d ';')"
           ratios="$(awk 'NF >= 5 && $1 != "anchor" && $(NF-1) ~ /^[0-9.]+$/ {printf "%s ", $(NF-1)}' profile.txt)"
           echo "::notice title=${{ matrix.name }} on ${cpu}::${factors} | anchor ratios: ${ratios}"
+
+      - name: Name the binary
+        if: matrix.binary
+        run: mkdir bin && cp build/lms${{ runner.os == 'Windows' && '.exe' || '' }} bin/${{ matrix.binary }}
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.binary
+        with:
+          name: bin-${{ matrix.binary }}
+          path: skills/luau-mechanical-sympathy/tools/lms/bin/
+
+  package:
+    name: Package
+    needs: build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skills/luau-mechanical-sympathy/tools/lms
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          merge-multiple: true
+          path: bin
+
+      - name: Version
+        id: version
+        run: |
+          version="$(python3 package.py version)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Luau's licenses
+        run: git clone --quiet --depth 1 --branch "$(sed -n 's/^LUAU_TAG="\(.*\)"/\1/p' build.sh)" https://github.com/luau-lang/luau.git .luau
+
+      - name: Pack
+        run: python3 package.py pack "$GITHUB_WORKSPACE/bin" "$GITHUB_WORKSPACE/dist"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist/
+
+  install:
+    name: Install on ${{ matrix.os }}
+    needs: package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, zip: linux-x64, lms: lms, bundled: lms-linux }
+          - { os: macos-latest, zip: macos, lms: lms, bundled: lms-macos }
+          - { os: windows-latest, zip: windows-x64, lms: lms.exe, bundled: lms.exe }
+    defaults:
+      run:
+        shell: bash
+    env:
+      TEST: skills/luau-mechanical-sympathy/tools/lms/test_mcp.py
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+
+      - name: The zip, in a skills folder
+        run: |
+          unzip -q dist/luau-mechanical-sympathy-${{ matrix.zip }}.zip -d skills-folder
+          lms=skills-folder/luau-mechanical-sympathy/tools/lms/build/${{ matrix.lms }}
+          "$lms" --version
+          "$lms" solutions check
+          $(command -v python3 || command -v python) "$TEST" "$lms"
+
+      - name: The plugin, with Claude Code
+        run: |
+          npm install --silent --global @anthropic-ai/claude-code
+          export CLAUDE_CONFIG_DIR="$PWD/claude-home"
+          # The release does not exist yet, so the plugin takes the bundle from here.
+          cp dist/luau-mechanical-sympathy.mcpb .
+          sed -i.bak 's|"mcpServers": ".*"|"mcpServers": "./luau-mechanical-sympathy.mcpb"|' .claude-plugin/plugin.json
+          claude plugin marketplace add "$PWD"
+          claude plugin install luau-mechanical-sympathy@luau-mechanical-sympathy
+          claude mcp list | tee servers.txt
+          grep -q "plugin:luau-mechanical-sympathy:lms: .*${{ matrix.bundled }} mcp" servers.txt
+          $(command -v python3 || command -v python) "$TEST" "$(echo claude-home/plugins/mcpb/*/skill/tools/lms/build/${{ matrix.bundled }})"
+
+  release:
+    name: Release
+    needs: [package, install]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.package.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+
+      - name: Publish, unless this version is out already
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG is already published"
+            exit 0
+          fi
+          cat > notes.md <<'END'
+          - `luau-mechanical-sympathy.mcpb`: the MCP server for Windows, macOS and Linux. The Claude Code plugin downloads it by itself; Claude Desktop opens it directly.
+          - `luau-mechanical-sympathy-SYSTEM.zip`: the skill with `lms` already built, to extract in your agent's skills folder.
+
+          How to install: https://github.com/YuriYves/luau-mechanical-sympathy#installation
+          END
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "lms ${TAG#v}" --notes-file notes.md

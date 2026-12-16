@@ -58,6 +58,10 @@ jobs:
           python model.py --status provisional
           bash ../lms/build.sh
 
+      - name: Next version of lms
+        if: steps.plan.outputs.bump == 'true' || steps.flags.outputs.flags_changed == 'true'
+        run: python release.py version
+
       - name: Report
         id: report
         if: steps.plan.outputs.bump == 'true' || steps.flags.outputs.flags_changed == 'true'
@@ -83,6 +87,8 @@ jobs:
             luau-update
             ${{ steps.report.outputs.needs_calibration == 'true' && 'needs-calibration' || '' }}
           add-paths: |
+            .claude-plugin/plugin.json
+            skills/luau-mechanical-sympathy/tools/lms/CMakeLists.txt
             skills/luau-mechanical-sympathy/tools/lms/build.sh
             skills/luau-mechanical-sympathy/tools/lms/data/flags.json
             skills/luau-mechanical-sympathy/tools/lms/data/model.json
