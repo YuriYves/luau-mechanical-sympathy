@@ -140,6 +140,10 @@ def tools(s):
 	# A line of the source that looks like a remark stays a line of the source.
 	s.ok("lms_compiler", "remark", code="-- remark: mine\nlocal t = {}")
 	assert [r["line"] for r in s.data["remarks"]] == [2], s.data["remarks"]
+	# test_stockfish.py checks these two in depth.
+	s.ok("lms_stockfish", "faster", "assumes", code="local t = {}\nfor i = 1, 99 do t[i] = i end\nlocal s = 0\nfor i = 1, #t do s += t[i] end")
+	assert s.data["changed"] and s.data["complete"] and "in t do" in s.data["diff"]
+	s.ok("lms_try", "which is faster?", "differs at the edges", questions=[{"options": ["math.floor(x)", "x - x % 1"], "inputs": {"x": "number"}}])
 	s.ok("lms_solutions", "spring-bank:", query="spring grass")
 	assert s.data["matched"] and len(s.data["solutions"]) >= 2
 	s.ok("lms_solutions", "No solution matches", "sdf:", query="zzz")

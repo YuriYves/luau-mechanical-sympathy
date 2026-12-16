@@ -6,6 +6,8 @@
 ```
 lms score FILE...      cost, hottest lines, flags; several files are ranked
 lms compare A B        cost of both and a verdict with a confidence
+lms stockfish FILE     search for a faster version that leaves the same results (see below)
+lms try ...            price several ways to write the same thing in one run (see below)
 lms bytecode FILE      bytecode per source line with execution counts
 lms remarks FILE       the source with the compiler's notes: inlined calls, unrolled loops, builtins
 lms trace FILE         per-instruction execution facts as JSON
@@ -31,6 +33,8 @@ Useful options:
 | :-- | :-- |
 | `lms_score` | what each line costs per run, how often it ran, its share of the total; allocations, mispredictions, engine calls; which functions never ran |
 | `lms_compare` | which of two versions is faster, how sure that is, and where the difference comes from |
+| `lms_stockfish` | a faster version of the code, as a diff, with the rule, the cost before and after, the confidence and the assumptions of each change |
+| `lms_try` | which of many ways to write an expression is cheapest and where their results differ, or every combination of your alternatives inside real code |
 | `lms_compiler` | the cost Luau's compiler gives each function, what it inlined, unrolled or made a builtin, and why not; bytecode on request |
 | `lms_solutions` | the catalog: search by words, read one by id |
 | `lms_reference` | these reference files: a topic, or the lines that match a text |
@@ -43,9 +47,43 @@ The prompts are ways of working that the user starts: `optimize` (is it worth it
 
 `lms_score` and `lms_compare` take the code under test and the workload apart. The workload (`run`) goes after the code in the same scope, so it sees the code's locals; when the code is a ModuleScript, `run` gets what it returns as `module`. Code stops after 10 seconds or 1 GB.
 
-The server speaks MCP 2026-07-28 and the revisions before it that start with `initialize`. `python tools/lms/test_mcp.py` checks both.
+The server speaks MCP 2026-07-28 and the revisions before it that start with `initialize`. `python tools/lms/test_mcp.py` checks both, and `test_stockfish.py` checks the search.
 
 The compiler's costs are not times. They count roughly one unit per instruction, and Luau uses them only to decide what to inline and unroll. `lms` reads them from the bytecode to explain those decisions; the times come from the measured model.
+
+### Searching for a faster version
+
+`lms stockfish FILE` is named after the chess engine because it works like one. The position is the program, the moves are small rewrites, and the cost model says who is ahead. It runs every move alone, plays the ones that pay from best to worst, tries the gains that are too small to count alone all at once, looks one move further after a move that pays nothing, and starts again until nothing helps. If the budget ends first, you get the best version found so far and `complete: false`.
+
+After each move it runs the program and compares what it leaves behind: what it printed and returned, and the final value of its top-level locals and globals. A version that fails or leaves another result is thrown out, and the answer says why. So the workload matters twice. It gives the costs their weights, and it is the only test of the rewrite: give it the sizes, the odd values and the empty lists that the real callers have, and make it keep or print what the code computes.
+```
+lms stockfish enemies.luau --run enemies_run.luau
+lms stockfish enemies.luau --run enemies_run.luau --level safe --write
+lms stockfish enemies.luau --swap 'dist < r => dist * dist < r * r | near(dist, r)'
+```
+| Level | What it may change |
+| :-- | :-- |
+| `safe` | Only what follows from the source itself (types it can prove, loops whose body is all in view). Every value must come out with the same digits |
+| `balanced` (default) | Also what rests on an assumption it can name, such as "`enemies` is an array without holes". `-0` counts as `0` |
+| `aggressive` | Also changes that round differently (up to 1 part in 100,000) or run conditions in another order |
+
+Every change carries its `rule`, `before_cost`, `after_cost` (with `_ns` in the JSON), `confidence` and `assumptions`. The workload can only show that an assumption held this time. Whether it always holds is for the reviewer to check.
+
+`--budget N` limits the programs it runs (300) and `--time S` the seconds (30). Most functions need fewer than 60 runs and a few seconds. A second search of a complete answer, with the same workload, level and alternatives, changes nothing.
+
+Your own ideas can join the search: `--swap 'OLD => NEW | NEW'`, or `alternatives` over MCP. They face the same test as the built-in rules and combine with them. Under "for you to decide" it lists what it will not do by itself: functions the compiler did not inline, loops over pairs that a grid would shorten, engine calls that a cache would save, and the solution that covers each.
+
+`lms try` answers "which of these is cheapest" for as many forms as you like:
+```
+lms try 'math.floor(x)' 'x // 1' 'x - x % 1' --with x=number
+
+      3.7 ns  math.floor(x)
+      4.7 ns  x // 1
+      8.1 ns  x - x % 1   differs at the edges (x = inf: nan, not inf; x = -inf: nan, not -inf)
+```
+`--with` says what a variable holds: `number`, `positive`, `integer`, `index`, `unit`, `string`, `vector`, `boolean`, or Luau code for an array of values. Results are compared on 256 ordinary values and on edge cases such as `-0`, NaN and infinity. An expression alone is not the same as one inside a loop, so for a close call use `lms try FILE --swap ... --swap ...`, which runs every combination of the alternatives inside the real code. Over MCP, one `lms_try` call takes several `questions`.
+
+Two limits to remember. The search sees what the model sees, so cache effects and native code are outside it. And it only knows small moves: a version with a better design beats whatever it finds in the old one.
 
 ### Writing a file lms can score
 

@@ -3,7 +3,7 @@
 #===-----------------------------------------------------------------------===#
 
 cmake_minimum_required(VERSION 3.16)
-project(lms VERSION 1.7.0 LANGUAGES CXX)
+project(lms VERSION 1.8.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -77,10 +77,14 @@ add_executable(lms
 	src/Provenance.cpp
 	src/Remote.cpp
 	src/Report.cpp
+	src/Rewrite.cpp
 	src/Runtime.cpp
 	src/Score.cpp
 	src/Simulator.cpp
 	src/Solutions.cpp
+	src/Stockfish.cpp
+	src/StockfishCommand.cpp
+	src/Syntax.cpp
 	src/Update.cpp
 	src/Verdict.cpp
 	"${LMS_EMBEDDED}"

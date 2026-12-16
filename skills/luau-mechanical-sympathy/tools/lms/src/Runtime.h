@@ -10,6 +10,8 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -95,6 +97,19 @@ namespace lms {
 		/// Limits for code nobody has looked at (the MCP server): run() stops with an error past either. 0 for none.
 		double maxSeconds = 0.0;
 		size_t maxBytes = 0;
+		/// Keeps what the run leaves behind, for state(): the locals of the main chunk, its results and what it printed. Random numbers and os.clock then repeat from run to run.
+		bool capture = false;
+	};
+
+	/// One value of the state a run left behind.
+	struct Leaf {
+		/// Where it is: "positions[3].X", "print 2", "print 3 value 2", "result 1".
+		std::string path;
+		std::string value;
+		double number = 0;
+		bool isNumber = false;
+		/// Known without running the code: a constant, or that a local holds a function.
+		bool isFixed = false;
 	};
 
 	/// A module loaded by require("./Name"). Its instructions carry line numbers shifted by index * kModuleLineStride, so reports can tell them apart.
@@ -132,6 +147,9 @@ namespace lms {
 		/// Runs the main chunk and returns the sites of every user function.
 		std::unordered_map<const Proto *, SiteTable> run();
 
+		/// The state the captured run left behind: "print" has the printed lines, "result" what the chunk returned, and every other key is a local of the main chunk or a global it wrote. Follows tables, vectors and mocked Instances, at most \p Limit values for each key.
+		std::map<std::string, std::vector<Leaf>> state(size_t Limit);
+
 		/// Runs the main chunk without tracing. Throws std::runtime_error on errors.
 		void execute();
 
@@ -141,7 +159,12 @@ namespace lms {
 		/// Loads the module at \p Path (once) and pushes its result. Used by require.
 		int requireModule(lua_State *Caller, const std::string &Path);
 
+		/// Records one call of print.
+		void printed(std::vector<Leaf> Values);
+
 	private:
+		void findTopLocals(const std::string &Source, const Proto *P);
+
 		RuntimeOptions Options;
 		/// What the VM holds, and Options.maxBytes.
 		struct Memory {
@@ -151,6 +174,15 @@ namespace lms {
 		lua_State *L = nullptr;
 		lua_State *Thread = nullptr;
 		int BenchRef = -1;
+		int LocalsRef = -1;
+		/// The locals declared at the top of the main chunk.
+		std::set<std::string> TopLocals;
+		/// Declares again those that the compiler folded into constants, which have no register to read.
+		std::string Folded;
+		/// Those locals as indices in the debug names of the main chunk, in the order in which their lives end: the compiler gives the register of a dead local to another one.
+		std::vector<int> TopOrder;
+		std::vector<Leaf> Printed;
+		size_t PrintCalls = 0;
 		std::vector<Function> Functions;
 		std::vector<LoadedModule> Modules;
 	};

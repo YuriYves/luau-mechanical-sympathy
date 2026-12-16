@@ -15,13 +15,14 @@
 #include "Runtime.h"
 #include "Score.h"
 #include "Solutions.h"
+#include "Stockfish.h"
 #include "Verdict.h"
 
-#include "Luau/Parser.h"
 #include "lobject.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
@@ -226,7 +227,189 @@ namespace lms {
 			"openWorldHint": false
 		}
 	},
+)json"
+		// In pieces, since a compiler may refuse a literal over 16 KB.
+		R"json(	{
+		"name": "lms_stockfish",
+		"title": "Search for faster rewrites",
+		"description": "Searches for a faster version of some Luau code the way a chess engine searches for a move: it tries small rewrites (hoisting, keeping repeated reads, counters in place of #t + 1, presizing, value loops, builtins, vector functions, your own alternatives), runs and prices each one, throws out those that change what the workload computes, and combines what pays until nothing in reach helps. One call is enough: searching its own result again changes nothing. Every change comes with its rule, cost before and after, confidence and assumptions. It never inlines, unrolls or changes the algorithm; it points at those places in `hints` for you to decide. Review the diff: the assumptions are yours to confirm.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"code": {"type": "string", "description": "Luau source. Give this or `path`."},
+				"path": {"type": "string", "description": "Absolute path of a .luau file. The file is not written to."},
+				"run": {"type": "string", "description": "Luau code that exercises the source with realistic data, as in lms_score. A rewrite is kept only when everything this prints and every top-level local it leaves has the same value, so let it print or keep what the code computes, and cover the odd cases."},
+				"calls": {"type": "number", "description": "How many calls of the code being judged the workload makes; costs are then per call. Default 1."},
+				"level": {"type": "string", "enum": ["safe", "balanced", "aggressive"], "description": "safe: the same result for every input, proved from the source. balanced (default): the same while the listed assumptions hold. aggressive: may also change the last digits of a number or the order of tests."},
+				"alternatives": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {"find": {"type": "string", "description": "Text of the source, exactly as written. Every occurrence is replaced."}, "options": {"type": "array", "items": {"type": "string"}}},
+						"required": ["find", "options"]
+					},
+					"description": "Rewrites of your own to search along with the built-in ones."
+				},
+				"budget": {"type": "integer", "description": "Programs to run at most. Default 300."},
+				"time": {"type": "number", "description": "Seconds to search at most. Default 30."},
+				"full": {"type": "boolean", "description": "Also return the whole rewritten source, not only the diff."}
+			}
+		},
+		"outputSchema": {
+			"type": "object",
+			"properties": {
+				"changed": {"type": "boolean"},
+				"complete": {"type": "boolean", "description": "Nothing in reach improves the result. False when the budget or the time ended first; calling again with the new code continues from there."},
+				"before_ns": {"type": "number", "description": "Per call."},
+				"after_ns": {"type": "number"},
+				"faster_percent": {"type": "number", "description": "How much longer the original takes."},
+				"confidence_percent": {"type": "number", "description": "That the result is faster in Roblox."},
+				"changes": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"rule": {"type": "string"},
+							"line": {"type": "integer", "description": "In the source as it was when the change was made."},
+							"before": {"type": "string"},
+							"after": {"type": "string"},
+							"level": {"type": "string", "enum": ["safe", "balanced", "aggressive"]},
+							"assumptions": {"type": "array", "items": {"type": "string"}, "description": "What has to be true for the change to be correct. Undo it if one is not."},
+							"before_cost_ns": {"type": "number", "description": "Per call, of the whole run before this change."},
+							"after_cost_ns": {"type": "number"},
+							"confidence_percent": {"type": "number", "description": "That this change alone saves time."}
+						},
+						"required": ["rule", "line", "before", "after", "level", "assumptions", "before_cost_ns", "after_cost_ns", "confidence_percent"]
+					},
+					"description": "In the order they were made. Neighbours with the same costs only pay together."
+				},
+				"diff": {"type": "string", "description": "All changes as a unified diff of the source."},
+				"code": {"type": "string", "description": "With `full`."},
+				"rejected": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {"rule": {"type": "string"}, "line": {"type": "integer"}, "before": {"type": "string"}, "after": {"type": "string"}, "reason": {"type": "string"}},
+						"required": ["rule", "line", "before", "after", "reason"]
+					},
+					"description": "What was tried on the hottest lines and not kept."
+				},
+				"hints": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {"line": {"type": "integer"}, "solution": {"type": "string", "description": "An id for lms_solutions."}, "advice": {"type": "string"}},
+						"required": ["line", "advice"]
+					},
+					"description": "Larger changes that are yours to decide."
+				},
+				"evaluations": {"type": "integer"},
+				"seconds": {"type": "number"},
+				"compared_values": {"type": "integer", "description": "Values of the workload's final state that every kept change had to reproduce."},
+				"warnings": {"type": "array", "items": {"type": "string"}}
+			},
+			"required": ["changed", "complete", "before_ns", "after_ns", "faster_percent", "confidence_percent", "changes", "diff", "rejected", "hints", "evaluations", "seconds", "compared_values", "warnings"]
+		},
+		"annotations": {
+			"readOnlyHint": true,
+			"openWorldHint": false
+		}
+	},
 	{
+		"name": "lms_try",
+		"title": "Try every alternative at once",
+		"description": "Answers \"which of these is faster, and do they give the same result?\" for many alternatives in one call. `questions` compares ways to write one expression on sample inputs, such as math.floor(x), x // 1 and x - x % 1, with the cost of each and the inputs where they differ. `alternatives` runs every combination of your options inside real code under its workload and ranks them. Put all your doubts in a single call.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"questions": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"options": {"type": "array", "items": {"type": "string"}, "description": "Expressions, or statements that end in `return`. The first is the reference for the results."},
+							"inputs": {
+								"type": "object",
+								"additionalProperties": {"type": "string"},
+								"description": "The variables the options use and what they hold: number, positive, integer, index (1 to 256), unit (0 to 1), string, vector, boolean, or Luau code for an array of values such as {\"Walk\", \"Run\"}."
+							},
+							"setup": {"type": "string", "description": "Luau code in front of the loop: helpers, tables."}
+						},
+						"required": ["options"]
+					}
+				},
+				"code": {"type": "string", "description": "Luau source for `alternatives`. Give this or `path`."},
+				"path": {"type": "string", "description": "Absolute path of a .luau file."},
+				"run": {"type": "string", "description": "Luau code that exercises the source, as in lms_score. What it prints and the top-level locals it leaves tell whether an option changes the result."},
+				"calls": {"type": "number", "description": "How many calls of the code being judged the workload makes. Default 1."},
+				"alternatives": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {"find": {"type": "string", "description": "Text of the source, exactly as written. Every occurrence is replaced."}, "options": {"type": "array", "items": {"type": "string"}}},
+						"required": ["find", "options"]
+					}
+				},
+				"budget": {"type": "integer", "description": "Combinations to run at most, the most promising first. Default 300."},
+				"time": {"type": "number", "description": "Seconds at most. Default 30."}
+			}
+		},
+		"outputSchema": {
+			"type": "object",
+			"properties": {
+				"questions": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"fastest": {"type": "string", "description": "The cheapest option with the same results as the first."},
+							"options": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"option": {"type": "string"},
+										"ns": {"type": "number", "description": "Of one evaluation in a loop, over an empty one."},
+										"same": {"type": "string", "enum": ["always", "ordinary_values", "no", "fails"], "description": "ordinary_values: only edge cases such as -0, NaN, infinity or huge numbers differ."},
+										"differences": {"type": "array", "items": {"type": "string"}}
+									},
+									"required": ["option", "same"]
+								}
+							}
+						},
+						"required": ["options"]
+					}
+				},
+				"source_ns": {"type": "number", "description": "Per call, of the code as it is."},
+				"attempts": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"replace": {"type": "array", "items": {"type": "object", "properties": {"find": {"type": "string"}, "with": {"type": "string"}}, "required": ["find", "with"]}},
+							"ns": {"type": "number"},
+							"cost_percent": {"type": "number", "description": "Against the source: -20 is a fifth cheaper."},
+							"confidence_percent": {"type": "number", "description": "That the sign of that difference is right."},
+							"same_result": {"type": "boolean"},
+							"difference": {"type": "string"}
+						},
+						"required": ["replace", "same_result"]
+					},
+					"description": "Cheapest first, at most 20; those that change the result come last."
+				},
+				"combinations": {"type": "integer"},
+				"compared_values": {"type": "integer"},
+				"warnings": {"type": "array", "items": {"type": "string"}}
+			},
+			"required": ["warnings"]
+		},
+		"annotations": {
+			"readOnlyHint": true,
+			"openWorldHint": false
+		}
+	},
+)json"
+		R"json(	{
 		"name": "lms_compiler",
 		"title": "What the Luau compiler did",
 		"description": "Compiles Luau code as Roblox does (optimization level 2) and shows the compiler's own cost model at work: the cost it gives each function and how much a constant argument takes off, which calls were inlined, which loops were unrolled, which calls became builtins, and why not. With `bytecode`, also the instructions of each line.",
@@ -368,14 +551,6 @@ namespace lms {
 			bool hasRun = false;
 		};
 
-		bool endsInReturn(const std::string &Source) {
-			Luau::Allocator Allocator;
-			Luau::AstNameTable Names(Allocator);
-			Luau::ParseResult Parsed = Luau::Parser::parse(Source.c_str(), Source.size(), Names, Allocator);
-			return Parsed.errors.empty() && Parsed.root && Parsed.root->body.size > 0 &&
-				Parsed.root->body.data[Parsed.root->body.size - 1]->is<Luau::AstStatReturn>();
-		}
-
 		Program readProgram(const Value &Args, const std::string &Suffix) {
 			std::string Code = textOf(Args, "code" + Suffix), Path = textOf(Args, "path" + Suffix);
 			if (Code.empty() == Path.empty())
@@ -391,17 +566,10 @@ namespace lms {
 			P.sourceLines = P.runOffset = int(P.lines.size());
 			std::string Run = textOf(Args, "run");
 			P.hasRun = !Run.empty();
-			if (P.hasRun) {
-				// A module's locals are out of reach after its return, so the source becomes a function called in place. It opens on the source's first line, which keeps the line numbers.
-				bool IsModule = endsInReturn(Code);
-				P.text = IsModule ? "local module = (function() " + Code + "end)()\n" + Run : Code + Run;
-				if (IsModule) {
-					P.lines.push_back("");
-					P.runOffset += 1;
-				}
-				for (std::string &Line : splitLines(Run))
-					P.lines.push_back(std::move(Line));
-			}
+			P.text = joinWorkload(Code, Run, P.runOffset);
+			P.lines.resize(size_t(P.runOffset));
+			for (std::string &Line : splitLines(Run))
+				P.lines.push_back(std::move(Line));
 			return P;
 		}
 
@@ -859,6 +1027,262 @@ namespace lms {
 			return {Out + provenance(M), Data};
 		}
 
+		//===----------------------------------------------------------------------===//
+		// Search
+		//===----------------------------------------------------------------------===//
+
+		std::vector<std::string> textsOf(const Value *List) {
+			std::vector<std::string> Out;
+			if (List)
+				for (const Value &V : List->array)
+					if (V.kind == Value::Kind::String)
+						Out.push_back(V.string);
+			return Out;
+		}
+
+		/// The source and the search options in \p Args.
+		std::string readSearch(const Value &Args, SearchOptions &Options) {
+			std::string Code = textOf(Args, "code"), Path = textOf(Args, "path");
+			if (Code.empty() == Path.empty())
+				throw std::runtime_error("give either `code` or `path`");
+			if (!Path.empty()) {
+				Code = readFile(fs::u8path(Path));
+				Options.name = Path;
+			}
+			Code.erase(std::remove(Code.begin(), Code.end(), '\r'), Code.end());
+			if (Code.empty() || Code.back() != '\n')
+				Code += '\n';
+			Options.run = textOf(Args, "run");
+			if (std::string Level = textOf(Args, "level"); !Level.empty())
+				Options.level = levelNamed(Level);
+			Options.budget = int(numberOf(Args, "budget", Options.budget));
+			Options.seconds = numberOf(Args, "time", Options.seconds);
+			if (const Value *List = Args.find("alternatives"))
+				for (const Value &A : List->array)
+					Options.alternatives.push_back({textOf(A, "find"), textsOf(A.find("options"))});
+			return Code;
+		}
+
+		Value list(const std::vector<std::string> &Texts) {
+			Value Out = Value::makeArray();
+			for (const std::string &T : Texts)
+				Out.push(text(T));
+			return Out;
+		}
+
+		std::string oneLine(std::string Text) {
+			std::string Out;
+			for (char C : Text)
+				if (bool IsSpace = C == '\n' || C == '\t' || C == ' '; !IsSpace || (!Out.empty() && Out.back() != ' '))
+					Out += IsSpace ? ' ' : C;
+			return Out.size() > 100 ? Out.substr(0, 97) + "..." : Out;
+		}
+
+		std::string joined(const std::vector<std::string> &Parts, const char *Between) {
+			std::string Out;
+			for (const std::string &P : Parts)
+				Out += (Out.empty() ? "" : Between) + P;
+			return Out;
+		}
+
+		ToolResult stockfishTool(const Value &Args) {
+			constexpr size_t kMostRejected = 8;
+			double Calls = callsOf(Args);
+			SearchOptions Options;
+			std::string Source = readSearch(Args, Options);
+			Model M = loadModel();
+			SearchResult R = searchFaster(M, Source, Options);
+			std::string Diff = unifiedDiff(Source, R.source);
+			double Faster = R.after > 0 ? 100 * (R.before / R.after - 1) : 0;
+
+			Value Data = Value::makeObject();
+			Data.set("changed", Value::makeBool(!R.changes.empty()));
+			Data.set("complete", Value::makeBool(R.complete));
+			Data.set("before_ns", number(R.before / Calls));
+			Data.set("after_ns", number(R.after / Calls));
+			Data.set("faster_percent", number(Faster));
+			Data.set("confidence_percent", number(100 * R.confidence));
+
+			std::string Out;
+			if (R.changes.empty())
+				Out = format("nothing in reach makes it faster: %s%s\n", formatTime(R.before / Calls).c_str(), Calls != 1 ? " per call" : "");
+			else
+				Out = format("%s -> %s%s, %.1f%% faster (confidence %.0f%%)\n", formatTime(R.before / Calls).c_str(), formatTime(R.after / Calls).c_str(), Calls != 1 ? " per call" : "", Faster,
+					100 * R.confidence);
+			Out += format("%d programs run in %.1f s at level %s; %s\n", R.evaluations, R.seconds, levelName(Options.level),
+				R.complete ? "nothing else in reach helps, so another search of the result would change nothing" : "the budget ended first: call again with the result to continue");
+			if (R.compared)
+				Out += format("every change kept the %zu values the workload leaves\n", R.compared);
+
+			Value &Changes = Data.set("changes", Value::makeArray());
+			if (!R.changes.empty())
+				Out += "\nchanges, in order:\n";
+			for (const Change &C : R.changes)
+				for (const Move &Next : C.moves) {
+					Value &Row = Changes.push(Value::makeObject());
+					Row.set("rule", text(Next.rule));
+					Row.set("line", Value::makeNumber(Next.line()));
+					Row.set("before", text(Next.before));
+					Row.set("after", text(Next.after));
+					Row.set("level", text(levelName(Next.level)));
+					Row.set("assumptions", list(Next.assumptions));
+					Row.set("before_cost_ns", number(C.before / Calls));
+					Row.set("after_cost_ns", number(C.after / Calls));
+					Row.set("confidence_percent", number(100 * C.confidence));
+					Out += format("  %s, line %d (%s): ", Next.rule.c_str(), Next.line(), levelName(Next.level)) + oneLine(Next.before) + "  ->  " + oneLine(Next.after) + "\n";
+					bool IsLast = &Next == &C.moves.back();
+					Out += IsLast ? format("    %s -> %s, confidence %.0f%%", formatTime(C.before / Calls).c_str(), formatTime(C.after / Calls).c_str(), 100 * C.confidence) : "    pays only with the next one";
+					Out += (Next.assumptions.empty() ? "" : "; assumes " + joined(Next.assumptions, "; ")) + "\n";
+				}
+			Data.set("diff", text(Diff));
+			if (!Diff.empty())
+				Out += "\n" + Diff;
+			if (const Value *Full = Args.find("full"); Full && Full->boolean) {
+				Data.set("code", text(R.source));
+				Out += "\n" + R.source;
+			}
+
+			Value &Rejected = Data.set("rejected", Value::makeArray());
+			bool IsFirst = true;
+			for (size_t I = 0, Own = 0; I < R.rejections.size() && I < kMostRejected + Own; ++I) {
+				Own += R.rejections[I].move.rule == "yours";
+				const Rejection &J = R.rejections[I];
+				std::string Why = J.reason + (J.detail.empty() ? "" : ": " + J.detail);
+				Value &Row = Rejected.push(Value::makeObject());
+				Row.set("rule", text(J.move.rule));
+				Row.set("line", Value::makeNumber(J.move.line()));
+				Row.set("before", text(J.move.before));
+				Row.set("after", text(J.move.after));
+				Row.set("reason", text(Why));
+				// What changes nothing measurable is in the JSON only, unless the caller asked about it.
+				if (J.reason == "no gain" && J.move.rule != "yours")
+					continue;
+				Out += (std::exchange(IsFirst, false) ? "\ntried and not kept:\n" : "") + format("  %s, line %d: ", J.move.rule.c_str(), J.move.line()) + oneLine(J.move.before) + "  ->  " + oneLine(J.move.after) + "  (" + Why + ")\n";
+			}
+
+			Value &Hints = Data.set("hints", Value::makeArray());
+			for (const Hint &H : R.hints) {
+				Value &Row = Hints.push(Value::makeObject());
+				Row.set("line", Value::makeNumber(H.line));
+				if (!H.solution.empty())
+					Row.set("solution", text(H.solution));
+				Row.set("advice", text(H.advice));
+				Out += (&H == &R.hints.front() ? "\nfor you to decide:\n" : "") + format("  line %d: ", H.line) + H.advice + (H.solution.empty() ? "" : " (solution " + H.solution + ")") + "\n";
+			}
+			Data.set("evaluations", Value::makeNumber(R.evaluations));
+			Data.set("seconds", number(R.seconds));
+			Data.set("compared_values", Value::makeNumber(double(R.compared)));
+			Value Warnings = warningsJson(M);
+			for (const std::string &W : R.warnings) {
+				Warnings.push(text(W));
+				Out += "\nwarning: " + W + "\n";
+			}
+			Data.set("warnings", Warnings);
+			return {Out + provenance(M), Data};
+		}
+
+		std::string answerQuestions(const Model &M, const Value &List, Value &Data) {
+			std::string Out;
+			Value &Rows = Data.set("questions", Value::makeArray());
+			for (const Value &Asked : List.array) {
+				Question Q;
+				Q.options = textsOf(Asked.find("options"));
+				Q.setup = textOf(Asked, "setup");
+				if (const Value *Inputs = Asked.find("inputs"))
+					for (const auto &[Name, What] : Inputs->object)
+						Q.inputs.push_back({Name, What.string});
+				std::vector<OptionAnswer> Answers = answerQuestion(M, Q);
+				Value &Row = Rows.push(Value::makeObject());
+				Value Options = Value::makeArray();
+				const OptionAnswer *Fastest = nullptr;
+				Out += "which is faster?\n";
+				for (const OptionAnswer &A : Answers) {
+					const char *Same = !A.error.empty() ? "fails" : !A.isSameOnOrdinary ? "no" : !A.isSameOnEdges ? "ordinary_values" : "always";
+					Value &Entry = Options.push(Value::makeObject());
+					Entry.set("option", text(A.option));
+					if (A.error.empty())
+						Entry.set("ns", number(A.ns));
+					Entry.set("same", text(Same));
+					std::vector<std::string> Differences = A.error.empty() ? A.differences : std::vector<std::string>{A.error};
+					if (!Differences.empty())
+						Entry.set("differences", list(Differences));
+					if (A.error.empty() && A.isSameOnOrdinary && A.isSameOnEdges && (!Fastest || A.ns < Fastest->ns))
+						Fastest = &A;
+					Out += (A.error.empty() ? format("%9.1f ns  ", A.ns) : std::string("       fails  ")) + oneLine(A.option);
+					if (!A.isSameOnOrdinary && A.error.empty())
+						Out += "   a different result";
+					else if (!A.isSameOnEdges && A.error.empty())
+						Out += "   differs at the edges";
+					Out += (Differences.empty() ? "" : " (" + joined(Differences, "; ") + ")") + "\n";
+				}
+				if (Fastest)
+					Row.set("fastest", text(Fastest->option));
+				Row.set("options", Options);
+				Out += "\n";
+			}
+			return Out;
+		}
+
+		ToolResult tryTool(const Value &Args) {
+			constexpr size_t kMostAttempts = 20;
+			double Calls = callsOf(Args);
+			Model M = loadModel();
+			Value Data = Value::makeObject(), Warnings = warningsJson(M);
+			std::string Out;
+			const Value *Questions = Args.find("questions"), *Alternatives = Args.find("alternatives");
+			bool HasQuestions = Questions && !Questions->array.empty(), HasAlternatives = Alternatives && !Alternatives->array.empty();
+			if (!HasQuestions && !HasAlternatives)
+				throw std::runtime_error("give `questions`, or `alternatives` with `code` or `path`");
+			if (HasQuestions)
+				Out += answerQuestions(M, *Questions, Data);
+			if (HasAlternatives) {
+				SearchOptions Options;
+				std::string Source = readSearch(Args, Options);
+				Options.level = Level::Balanced;
+				AttemptResult R = tryAlternatives(M, Source, Options);
+				Data.set("source_ns", number(R.source / Calls));
+				Out += format("the source as it is: %s%s\n", formatTime(R.source / Calls).c_str(), Calls != 1 ? " per call" : "");
+				Value &Rows = Data.set("attempts", Value::makeArray());
+				for (size_t I = 0; I < std::min(R.attempts.size(), kMostAttempts); ++I) {
+					const Attempt &A = R.attempts[I];
+					Value &Row = Rows.push(Value::makeObject());
+					Value &Replace = Row.set("replace", Value::makeArray());
+					std::vector<std::string> Parts;
+					for (size_t S = 0; S < A.choice.size(); ++S) {
+						if (A.choice[S] < 0)
+							continue;
+						const Alternative &Site = Options.alternatives[S];
+						Value &Pair = Replace.push(Value::makeObject());
+						Pair.set("find", text(Site.find));
+						Pair.set("with", text(Site.options[size_t(A.choice[S])]));
+						Parts.push_back(oneLine(Site.find) + "  ->  " + oneLine(Site.options[size_t(A.choice[S])]));
+					}
+					double Percent = R.source > 0 ? 100 * (A.ns / R.source - 1) : 0;
+					if (std::isfinite(A.ns)) {
+						Row.set("ns", number(A.ns / Calls));
+						Row.set("cost_percent", number(Percent));
+						Row.set("confidence_percent", number(100 * A.confidence));
+						Out += format("%10s %+6.1f%%  ", formatTime(A.ns / Calls).c_str(), Percent);
+					} else {
+						Out += std::string(20, ' ');
+					}
+					Row.set("same_result", Value::makeBool(A.isSame));
+					if (!A.difference.empty())
+						Row.set("difference", text(A.difference));
+					Out += joined(Parts, ", and ") + (A.isSame ? "" : "   CHANGES THE RESULT (" + A.difference + ")") + "\n";
+				}
+				Data.set("combinations", Value::makeNumber(double(R.combinations)));
+				Data.set("compared_values", Value::makeNumber(double(R.compared)));
+				for (const std::string &W : R.warnings) {
+					Warnings.push(text(W));
+					Out += "warning: " + W + "\n";
+				}
+				Out += "\n";
+			}
+			Data.set("warnings", Warnings);
+			return {Out + provenance(M), Data};
+		}
+
 		/// The remarks the compiler wrote above the lines of the source, each with the line it speaks about.
 		Value remarksJson(const std::string &Annotated, const std::vector<std::string> &Source) {
 			constexpr std::string_view kMark = "-- remark: ";
@@ -1007,7 +1431,7 @@ namespace lms {
 
 		const std::map<std::string, ToolResult (*)(const Value &)> &tools() {
 			static const std::map<std::string, ToolResult (*)(const Value &)> Tools = {{"lms_score", scoreTool}, {"lms_compare", compareTool},
-				{"lms_compiler", compilerTool}, {"lms_solutions", solutionsTool}, {"lms_reference", referenceTool}};
+				{"lms_stockfish", stockfishTool}, {"lms_try", tryTool}, {"lms_compiler", compilerTool}, {"lms_solutions", solutionsTool}, {"lms_reference", referenceTool}};
 			return Tools;
 		}
 	} // namespace

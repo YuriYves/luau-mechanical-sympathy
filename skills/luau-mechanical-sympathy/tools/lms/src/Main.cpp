@@ -12,6 +12,7 @@
 #include "Runtime.h"
 #include "Score.h"
 #include "Solutions.h"
+#include "StockfishCommand.h"
 #include "Update.h"
 #include "Anchors.h"
 #include "Verdict.h"
@@ -39,6 +40,8 @@ namespace {
     trace FILE       per-instruction execution facts (JSON)
     bytecode FILE    bytecode per source line with execution counts
     remarks FILE     source with the compiler's remarks: what was inlined, unrolled, made a builtin
+    stockfish FILE   search for a faster version of the file (lms stockfish help)
+    try              compare alternatives in one go, expressions or parts of a file (lms stockfish help)
     solutions        the skill's catalog of solutions: list, get ID, check (lms solutions help)
     mcp              serve these tools to an agent over the Model Context Protocol (stdin and stdout)
     flags            the Luau flags, set as Roblox Studio sets them (lms flags help)
@@ -224,6 +227,8 @@ int main(int Argc, char **Argv) {
 			return runMcp();
 		if (Argc >= 2 && std::strcmp(Argv[1], "flags") == 0)
 			return runFlags(Argc, Argv);
+		if (Argc >= 2 && (std::strcmp(Argv[1], "stockfish") == 0 || std::strcmp(Argv[1], "try") == 0))
+			return runStockfish(Argc, Argv);
 		if (Argc >= 2 && std::strcmp(Argv[1], "solutions") == 0)
 			return runSolutions(Argc, Argv);
 		if (Argc >= 2 && std::strcmp(Argv[1], "anchors") == 0)

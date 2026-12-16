@@ -455,6 +455,13 @@ function VMethods.Ceil(a) return vector.ceil(a) end
 function VMethods.Max(a, b) return vector.max(a, b) end
 function VMethods.Min(a, b) return vector.min(a, b) end
 function VMethods.Angle(a, b) return vector.angle(a, b) end
+-- What a mocked object holds, for comparing the state two runs leave behind.
+_G._LMS_STATE = function(o)
+	if CF[o] then return CF[o] end
+	local d = D[o]
+	if d then return {props = d.props, children = d.children, attrs = d.attrs} end
+	return typeof(o)
+end
 _G._LMS_VECTOR_INDEX = function(v, k)
 	if k == "Magnitude" then return vector.magnitude(v) end
 	if k == "Unit" then return vector.normalize(v) end

@@ -7,9 +7,13 @@
 #include "Luau/BytecodeBuilder.h"
 #include "Luau/BytecodeUtils.h"
 #include "Luau/Compiler.h"
+#include "Luau/Parser.h"
+#include "Luau/PrettyPrinter.h"
 #include "lua.h"
 #include "lualib.h"
 
+#include "lapi.h"
+#include "ldebug.h"
 #include "lfunc.h"
 #include "lnumutils.h"
 #include "lobject.h"
@@ -27,6 +31,8 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -57,7 +63,15 @@ namespace lms {
 			double maxSeconds = 0.0;
 			std::chrono::steady_clock::time_point deadline;
 			uint64_t steps = 0;
+			/// Bytes in use at which the next collection runs.
+			size_t collectAt = 0;
 			bool expired = false;
+
+			/// The main chunk, its locals in the order in which their lives end, the first of them that is still alive, and the table that receives them, for a captured run.
+			const Proto *mainProto = nullptr;
+			const std::vector<int> *topOrder = nullptr;
+			size_t nextToEnd = 0;
+			int localsRef = -1;
 
 			// Since Luau 0.744 a table's array part grows into a new block and the old one is freed, where it used to be realloc'd. The cost model was fitted on realloc growth (new size minus old size), so a store that grew the array gets the old array's bytes back.
 			Site *growthSite = nullptr;
@@ -115,7 +129,7 @@ namespace lms {
 			Site &S = T.site(T.branchProto, T.branchPc);
 			if (Taken)
 				S.taken += 1;
-			uint32_t Key = uint32_t((uintptr_t(T.branchProto) >> 4) * 2654435761u + uint32_t(T.branchPc) * 40503u);
+			uint32_t Key = (uint32_t(T.branchProto->bytecodeid) + 1) * 2654435761u + uint32_t(T.branchPc) * 40503u;
 			uint32_t Bi = Key & kHistoryMask;
 			uint32_t Gi = (Key ^ T.history) & kHistoryMask;
 			bool PredBimodal = T.bimodal[Bi] >= 2;
@@ -345,6 +359,32 @@ namespace lms {
 			}
 		}
 
+		/// Collects everything and schedules the next time for twice what is left, as the incremental collector does. Luau paces its own by the clock, and a string that is collected has to be made again, so equal runs would cost different amounts.
+		void collect(lua_State *L, Tracer &T) {
+			lua_gc(L, LUA_GCCOLLECT, 0);
+			lua_gc(L, LUA_GCSTOP, 0);
+			T.collectAt = std::max<size_t>(2 * L->global->totalbytes, 1 << 20);
+		}
+
+		/// Copies the locals of the main chunk whose lives have ended when it gets to \p Pc to the table at T.localsRef, before anything else uses their registers.
+		void keepLocals(lua_State *L, Tracer &T, const Proto *P, int Pc) {
+			const Proto *Current = std::exchange(T.currentProto, nullptr);
+			lua_getref(L, T.localsRef);
+			bool IsLast = LUAU_INSN_OP(P->code[Pc]) == LOP_RETURN;
+			for (; T.nextToEnd < T.topOrder->size(); ++T.nextToEnd) {
+				const LocVar &V = P->locvars[(*T.topOrder)[T.nextToEnd]];
+				if (!IsLast && V.endpc > Pc)
+					break;
+				if (V.startpc > Pc)
+					continue;
+				lua_rawcheckstack(L, 2);
+				luaA_pushvalue(L, L->base + V.reg);
+				lua_setfield(L, -2, getstr(V.varname));
+			}
+			lua_pop(L, 1);
+			T.currentProto = Current;
+		}
+
 		void onStep(lua_State *L, lua_Debug *) {
 			Tracer &T = *tracerOf(L);
 			// Past the deadline every step fails, so that a pcall in the code cannot swallow the error and go on.
@@ -353,6 +393,8 @@ namespace lms {
 				luaL_error(L, "stopped after %g s: run fewer iterations", T.maxSeconds);
 			}
 			settleGrowth(T);
+			if (L->global->totalbytes > T.collectAt)
+				collect(L, T);
 			CallInfo *Ci = L->ci;
 			if (Site *Built = std::exchange(T.resultSite, nullptr))
 				if (const TValue *Result = L->base + T.resultRegister; Ci == T.resultCall && ttisstring(Result))
@@ -374,6 +416,8 @@ namespace lms {
 
 			Instruction Insn = P->code[Pc];
 			int Op = LUAU_INSN_OP(Insn);
+			if (P == T.mainProto && T.nextToEnd < T.topOrder->size() && (Op == LOP_RETURN || P->locvars[(*T.topOrder)[T.nextToEnd]].endpc <= Pc))
+				keepLocals(L, T, P, Pc);
 			Site &S = T.site(P, Pc);
 			S.count += 1;
 			T.currentProto = P;
@@ -487,6 +531,34 @@ namespace lms {
 
 		int silentPrint(lua_State *) { return 0; }
 
+		int capturedPrint(lua_State *L) {
+			auto *R = static_cast<Runtime *>(lua_tolightuserdata(L, lua_upvalueindex(1)));
+			std::vector<Leaf> Values;
+			// luaL_tolstring leaves each text on the stack.
+			for (int I = 1, Arguments = lua_gettop(L); I <= Arguments; ++I) {
+				luaL_checkstack(L, 2, "print");
+				Leaf Value;
+				if (Value.isNumber = lua_type(L, I) == LUA_TNUMBER; Value.isNumber)
+					Value.number = lua_tonumber(L, I);
+				bool HasAddress = lua_istable(L, I) || lua_isfunction(L, I) || lua_isuserdata(L, I) || lua_isthread(L, I);
+				size_t Length = 0;
+				const char *Text = HasAddress ? nullptr : luaL_tolstring(L, I, &Length);
+				Value.value = Text ? std::string(Text, Length) : std::string(luaL_typename(L, I));
+				Values.push_back(std::move(Value));
+			}
+			R->printed(std::move(Values));
+			return 0;
+		}
+
+		/// A clock that moves 0.1 ms per reading, so that a captured run does not depend on the computer.
+		int steadyClock(lua_State *L) {
+			double Now = lua_tonumber(L, lua_upvalueindex(1)) + 1e-4;
+			lua_pushnumber(L, Now);
+			lua_replace(L, lua_upvalueindex(1));
+			lua_pushnumber(L, Now);
+			return 1;
+		}
+
 		constexpr const char *kModulesKey = "lms_modules";
 		/// Module chunks stay referenced so their protos outlive the run (reports read them).
 		constexpr const char *kChunksKey = "lms_module_chunks";
@@ -524,7 +596,8 @@ namespace lms {
 		Luau::CompileOptions compileOptions(const RuntimeOptions &Options) {
 			Luau::CompileOptions Co;
 			Co.optimizationLevel = Options.optimizationLevel;
-			Co.debugLevel = 1;
+			// Level 2 only adds the names of the locals.
+			Co.debugLevel = Options.capture ? 2 : 1;
 			if (Options.roblox) {
 				Co.vectorLib = "Vector3";
 				Co.vectorCtor = "new";
@@ -573,8 +646,20 @@ namespace lms {
 		Heap.limit = Options.maxBytes;
 		L = lua_newstate(allocate, &Heap);
 		luaL_openlibs(L);
-		lua_pushcfunction(L, silentPrint, "print");
+		lua_pushlightuserdata(L, this);
+		lua_pushcclosure(L, Options.capture ? capturedPrint : silentPrint, "print", 1);
 		lua_setglobal(L, "print");
+		if (Options.capture) {
+			L->global->rngstate = 0x853c49e6748fea9bull;
+			lua_getglobal(L, "os");
+			lua_pushnumber(L, 0);
+			lua_pushcclosure(L, steadyClock, "clock", 1);
+			lua_setfield(L, -2, "clock");
+			lua_pop(L, 1);
+			lua_newtable(L);
+			LocalsRef = lua_ref(L, -1);
+			lua_pop(L, 1);
+		}
 		lua_pushlightuserdata(L, this);
 		lua_pushcclosure(L, luaRequire, "require", 1);
 		lua_setglobal(L, "require");
@@ -610,12 +695,96 @@ namespace lms {
 		const TValue *Main = Thread->top - 1;
 		Functions.clear();
 		collectFunctions(clvalue(Main)->l.p, Functions);
+		if (Options.capture)
+			findTopLocals(std::string(Source), clvalue(Main)->l.p);
+	}
+
+	void Runtime::findTopLocals(const std::string &Source, const Proto *P) {
+		Luau::Allocator Memory;
+		Luau::AstNameTable Names(Memory);
+		Luau::ParseResult Parsed = Luau::Parser::parse(Source.data(), Source.size(), Names, Memory);
+		// The names each line declares at the top, and in blocks and functions: an inlined function brings its locals along.
+		std::set<std::pair<int, std::string>> Declared, Inner;
+		TopLocals.clear();
+		Folded.clear();
+		std::set<std::string> Named;
+		for (int I = 0; I < P->sizelocvars; ++I)
+			Named.insert(getstr(P->locvars[I].varname));
+		TopOrder.clear();
+		if (!Parsed.root)
+			return;
+		for (Luau::AstStat *Statement : Parsed.root->body) {
+			auto *Local = Statement->as<Luau::AstStatLocal>();
+			if (!Local)
+				continue;
+			for (size_t I = 0; I < Local->vars.size; ++I) {
+				std::string Name = Local->vars.data[I]->name.value;
+				TopLocals.insert(Name);
+				for (unsigned Line = Local->location.begin.line; Line <= Local->location.end.line; ++Line)
+					Declared.insert({int(Line) + 1, Name});
+				if (!Named.count(Name) && I < Local->values.size)
+					Folded += "local " + Name + " = " + Luau::toString(Local->values.data[I]) + "\n";
+			}
+		}
+		struct InnerNames : Luau::AstVisitor {
+			std::set<std::pair<int, std::string>> &Out;
+			const std::set<std::pair<int, std::string>> &Top;
+			InnerNames(std::set<std::pair<int, std::string>> &Out, const std::set<std::pair<int, std::string>> &Top) : Out(Out), Top(Top) {}
+			void add(Luau::AstLocal *L) {
+				if (std::pair<int, std::string> Key{int(L->location.begin.line) + 1, L->name.value}; !Top.count(Key))
+					Out.insert(Key);
+			}
+			bool visit(Luau::AstStatLocal *N) override {
+				for (Luau::AstLocal *L : N->vars)
+					add(L);
+				return true;
+			}
+			bool visit(Luau::AstStatFor *N) override {
+				add(N->var);
+				return true;
+			}
+			bool visit(Luau::AstStatForIn *N) override {
+				for (Luau::AstLocal *L : N->vars)
+					add(L);
+				return true;
+			}
+			bool visit(Luau::AstExprFunction *N) override {
+				for (Luau::AstLocal *L : N->args)
+					add(L);
+				return true;
+			}
+		} Visitor(Inner, Declared);
+		Parsed.root->visit(&Visitor);
+		// The line of a value that an inlined function computes is a line of that function, so a name is matched by its line only when it is declared twice.
+		std::set<std::string> Twice, Found;
+		for (const auto &[Line, Name] : Inner)
+			Twice.insert(Name);
+		auto LineOf = [&](const LocVar &V) { return luaG_getline(const_cast<Proto *>(P), std::max(V.startpc - 1, 0)); };
+		for (int I = 0; I < P->sizelocvars; ++I)
+			if (const LocVar &V = P->locvars[I]; Declared.count({LineOf(V), getstr(V.varname)}))
+				Found.insert(getstr(V.varname));
+		for (int I = 0; I < P->sizelocvars; ++I) {
+			const LocVar &V = P->locvars[I];
+			std::string Name = getstr(V.varname);
+			if (!TopLocals.count(Name))
+				continue;
+			if (Twice.count(Name) && (Found.count(Name) ? !Declared.count({LineOf(V), Name}) : Inner.count({LineOf(V), Name}) > 0))
+				continue;
+			TopOrder.push_back(I);
+		}
+		std::stable_sort(TopOrder.begin(), TopOrder.end(), [&](int A, int B) { return P->locvars[A].endpc < P->locvars[B].endpc; });
 	}
 
 	std::unordered_map<const Proto *, SiteTable> Runtime::run() {
 		Tracer T;
 		T.maxSeconds = Options.maxSeconds;
 		T.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(int64_t(Options.maxSeconds * 1000));
+		if (Options.capture) {
+			T.mainProto = Functions.empty() ? nullptr : Functions.front().proto;
+			T.topOrder = &TopOrder;
+			T.localsRef = LocalsRef;
+		}
+		collect(L, T);
 		lua_Callbacks *Cb = lua_callbacks(L);
 		Cb->userdata = &T;
 		Cb->debugstep = onStep;
@@ -632,6 +801,198 @@ namespace lms {
 		for (auto It = T.sites.begin(); It != T.sites.end();)
 			It = isMockProto(It->first) ? T.sites.erase(It) : std::next(It);
 		return std::move(T.sites);
+	}
+
+	namespace {
+		/// Walks the values at the top of a stack into a list of leaves.
+		struct Walker {
+			lua_State *L;
+			std::vector<Leaf> &out;
+			size_t limit;
+			std::unordered_map<const void *, std::string> seen;
+
+			bool full() const { return out.size() >= limit; }
+			void text(const std::string &Path, std::string Value) { out.push_back({Path, std::move(Value), 0, false}); }
+			void number(const std::string &Path, double N) {
+				char Buffer[40];
+				std::snprintf(Buffer, sizeof(Buffer), "%.17g", N);
+				out.push_back({Path, Buffer, N, true});
+			}
+
+			/// Visits the value at the top of the stack and leaves the stack as it was.
+			void visit(const std::string &Path, int Depth) {
+				if (full() || Depth > 60)
+					return;
+				lua_checkstack(L, 8);
+				switch (lua_type(L, -1)) {
+				case LUA_TNIL: return text(Path, "nil");
+				case LUA_TBOOLEAN: return text(Path, lua_toboolean(L, -1) ? "true" : "false");
+				case LUA_TNUMBER: return number(Path, lua_tonumber(L, -1));
+				case LUA_TSTRING: {
+					size_t Length = 0;
+					const char *S = lua_tolstring(L, -1, &Length);
+					return text(Path, "\"" + std::string(S, Length) + "\"");
+				}
+				case LUA_TVECTOR: {
+					const float *V = lua_tovector(L, -1);
+					number(Path + ".X", V[0]);
+					number(Path + ".Y", V[1]);
+					return number(Path + ".Z", V[2]);
+				}
+				case LUA_TBUFFER: {
+					size_t Length = 0;
+					const auto *Bytes = static_cast<const unsigned char *>(lua_tobuffer(L, -1, &Length));
+					for (size_t I = 0; I < Length && !full(); ++I)
+						number(Path + " byte " + std::to_string(I), Bytes[I]);
+					return;
+				}
+				case LUA_TTABLE: return visitTable(Path, Depth);
+				case LUA_TUSERDATA: {
+					if (!first(Path))
+						return;
+					lua_getglobal(L, "_LMS_STATE");
+					if (!lua_isfunction(L, -1)) {
+						lua_pop(L, 1);
+						return text(Path, "userdata");
+					}
+					lua_pushvalue(L, -2);
+					if (lua_pcall(L, 1, 1, 0) == 0)
+						visit(Path, Depth + 1);
+					lua_pop(L, 1);
+					return;
+				}
+				default: return text(Path, luaL_typename(L, -1));
+				}
+			}
+
+			/// Whether the object at the top is new; one that was already visited is named by its first path.
+			bool first(const std::string &Path) {
+				auto [It, IsNew] = seen.emplace(lua_topointer(L, -1), Path);
+				if (!IsNew)
+					text(Path, "same as " + It->second);
+				return IsNew;
+			}
+
+			void visitTable(const std::string &Path, int Depth) {
+				if (!first(Path))
+					return;
+				int Array = lua_objlen(L, -1);
+				for (int I = 1; I <= Array && !full(); ++I) {
+					lua_rawgeti(L, -1, I);
+					visit(Path + "[" + std::to_string(I) + "]", Depth + 1);
+					lua_pop(L, 1);
+				}
+				// The rest in the order of the keys' text. A key that is an object has no text of its own: those are counted.
+				std::map<std::string, int> Order;
+				int Objects = 0;
+				lua_newtable(L);
+				int Keys = 0;
+				lua_pushnil(L);
+				while (lua_next(L, -3)) {
+					lua_pop(L, 1);
+					int Type = lua_type(L, -1);
+					double N = Type == LUA_TNUMBER ? lua_tonumber(L, -1) : 0;
+					if (Type == LUA_TNUMBER && N >= 1 && N <= Array && N == std::floor(N))
+						continue;
+					std::string Name;
+					if (Type == LUA_TSTRING) {
+						Name = "." + std::string(lua_tostring(L, -1));
+					} else if (Type == LUA_TNUMBER) {
+						char Buffer[40];
+						std::snprintf(Buffer, sizeof(Buffer), "[%.17g]", N);
+						Name = Buffer;
+					} else if (Type == LUA_TBOOLEAN) {
+						Name = lua_toboolean(L, -1) ? "[true]" : "[false]";
+					} else {
+						Objects += 1;
+						continue;
+					}
+					Order[Name] = ++Keys;
+					lua_pushvalue(L, -1);
+					lua_rawseti(L, -3, Keys);
+				}
+				for (const auto &[Name, Index] : Order) {
+					if (full())
+						break;
+					lua_rawgeti(L, -1, Index);
+					lua_rawget(L, -3);
+					visit(Path + Name, Depth + 1);
+					lua_pop(L, 1);
+				}
+				lua_pop(L, 1);
+				if (Array == 0 && Order.empty())
+					text(Path, "empty table");
+				if (Objects)
+					number(Path + " keys that are objects", Objects);
+			}
+		};
+	} // namespace
+
+	void Runtime::printed(std::vector<Leaf> Values) {
+		std::string Name = "print " + std::to_string(++PrintCalls);
+		for (size_t I = 0; I < Values.size(); ++I) {
+			Values[I].path = Values.size() == 1 ? Name : Name + " value " + std::to_string(I + 1);
+			Printed.push_back(std::move(Values[I]));
+		}
+	}
+
+	std::map<std::string, std::vector<Leaf>> Runtime::state(size_t Limit) {
+		std::map<std::string, std::vector<Leaf>> Out;
+		auto Walk = [&](const std::string &Key, const std::string &Path) {
+			std::vector<Leaf> &Leaves = Out[Key];
+			Walker{L, Leaves, Leaves.size() + Limit, {}}.visit(Path, 0);
+		};
+		if (!Printed.empty())
+			Out["print"].assign(Printed.begin(), Printed.begin() + std::ptrdiff_t(std::min(Printed.size(), Limit)));
+		lua_checkstack(L, 8);
+		for (int I = 1, Results = lua_gettop(Thread); I <= Results; ++I) {
+			lua_rawcheckstack(Thread, 1);
+			lua_pushvalue(Thread, I);
+			lua_xmove(Thread, L, 1);
+			Walk("result", "result " + std::to_string(I));
+			lua_pop(L, 1);
+		}
+		if (LocalsRef < 0)
+			return Out;
+		lua_getref(L, LocalsRef);
+		lua_pushnil(L);
+		while (lua_next(L, -2)) {
+			std::string Name = lua_tostring(L, -2);
+			// A function has no state to compare.
+			if (lua_isfunction(L, -1))
+				Out[Name].push_back({Name, "function", 0, false, true});
+			else
+				Walk(Name, Name);
+			lua_pop(L, 1);
+		}
+		lua_pop(L, 1);
+		// A local without a register: the compiler folded it, or the run returned before it.
+		std::set<std::string> Missing;
+		for (const std::string &Name : TopLocals)
+			if (!Out.count(Name))
+				Missing.insert(Name);
+		for (const std::string &Name : Missing) {
+			std::string Bytecode = Luau::compile(Folded + "return " + Name, compileOptions(Options));
+			bool IsKnown = Folded.find("local " + Name + " = ") != std::string::npos && luau_load(L, "=folded", Bytecode.data(), Bytecode.size(), 0) == 0 && lua_pcall(L, 0, 1, 0) == 0;
+			if (IsKnown)
+				Walk(Name, Name);
+			else
+				Out[Name].push_back({Name, "no value", 0, false, true});
+			for (Leaf &Value : Out[Name])
+				Value.isFixed = true;
+			lua_settop(L, 0);
+		}
+		lua_rawcheckstack(Thread, 1);
+		lua_pushvalue(Thread, LUA_GLOBALSINDEX);
+		lua_xmove(Thread, L, 1);
+		lua_pushnil(L);
+		while (lua_next(L, -2)) {
+			if (std::string Name = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : ""; !Name.empty() && !lua_isfunction(L, -1) && !Out.count(Name))
+				Walk(Name, Name);
+			lua_pop(L, 1);
+		}
+		lua_pop(L, 1);
+		return Out;
 	}
 
 	void Runtime::execute() {

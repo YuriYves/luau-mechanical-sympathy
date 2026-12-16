@@ -40,11 +40,14 @@ namespace lms {
 		constexpr const char *kInstructions =
 			"Measured costs of Luau code in Roblox, for code that runs every frame or over large data. "
 			"Use `lms_score` to see what each line of a function costs and how often it runs, `lms_compare` before claiming that one version is faster, "
+			"`lms_stockfish` to search for a faster version of a function (it tries many small rewrites, and keeps those that cost less and leave the same results), "
+			"`lms_try` to price many ways to write one thing in a single call, "
 			"`lms_compiler` to see what Luau inlined, unrolled or turned into a builtin, `lms_solutions` for short tested functions to copy (spatial grid, springs, priority queue, "
 			"sparse set, network snapshots, grass), and `lms_reference` for measured facts about the VM, the engine API, data layout and frame budgets. "
 			"The solutions and the reference files are also resources (lms://solutions/ID, lms://reference/TOPIC).\n\n"
 			"How to work: find out how often the code runs and on how much data (a 60 Hz frame is 16.7 ms); question the design and the amount of work before the instructions; "
-			"look for a solution; write the candidates and compare them with the same `run`. A TIE means: keep the more readable version. "
+			"look for a solution; write the candidates and compare them with the same `run`; leave the small rewrites to `lms_stockfish`, then review each change and what it assumes. "
+			"A TIE means: keep the more readable version. "
 			"Costs are predicted for the interpreter, from measurements in Roblox Studio; engine calls run against a mock with measured prices. "
 			"Confirm close calls in Studio.";
 
@@ -160,7 +163,8 @@ Work in this order, and show the numbers of each step.
 2. Run `lms_score` on it, with a `run` that looks like the real data. Multiply the cost per call by the calls per frame. If that is under 1% of a frame, say so and stop.
 3. Before touching any line, list at least two other designs that produce the same result: work only on what changed, run less often, invert the query, change the data layout, use a batch engine API. Search `lms_solutions` for one that exists. Estimate each.
 4. Write the best candidates and run `lms_compare` with the same `run`. Keep a change only when the verdict is not a TIE.
-5. Look at every line of the winner once more in `lms_score`: say what each expensive line pays for, and whether it can be moved out of the loop, done once, or dropped.
+5. Run `lms_stockfish` on the winner with the same `run`. Review what it changed: check every assumption against the real callers and drop the changes that do not hold or are not worth the reading. Pass your own ideas for a line as `alternatives`.
+6. Look at every line of the result once more in `lms_score`: say what each expensive line pays for, and whether it can be moved out of the loop, done once, or dropped.
 
 Finish with the code, its cost before and after per frame, and what still needs to be confirmed in Studio.)"},
 			{"line_costs", "Explain the cost of each line", "Walk through code line by line: what each line costs, why, and what it pays for.", "target", "The code, or the file or function that holds it.",
