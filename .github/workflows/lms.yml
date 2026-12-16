@@ -71,7 +71,7 @@ jobs:
         if: matrix.binary
         run: mkdir bin && cp build/lms${{ runner.os == 'Windows' && '.exe' || '' }} bin/${{ matrix.binary }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.binary
         with:
           name: bin-${{ matrix.binary }}
@@ -89,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: bin-*
           merge-multiple: true
@@ -107,7 +107,7 @@ jobs:
       - name: Pack
         run: python3 package.py pack "$GITHUB_WORKSPACE/bin" "$GITHUB_WORKSPACE/dist"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: dist/
@@ -131,14 +131,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: dist
 
       - name: The zip, in a skills folder
         run: |
-          unzip -q dist/luau-mechanical-sympathy-${{ matrix.zip }}.zip -d skills-folder
+          trap 'echo "::error::failed: $BASH_COMMAND"' ERR
+          zip=dist/luau-mechanical-sympathy-${{ matrix.zip }}.zip
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -Command "Expand-Archive $zip skills-folder"
+          else
+            unzip -q "$zip" -d skills-folder
+          fi
           lms=skills-folder/luau-mechanical-sympathy/tools/lms/build/${{ matrix.lms }}
           "$lms" --version
           "$lms" solutions check
@@ -146,6 +152,7 @@ jobs:
 
       - name: The plugin, with Claude Code
         run: |
+          trap 'echo "::error::failed: $BASH_COMMAND"' ERR
           npm install --silent --global @anthropic-ai/claude-code
           export CLAUDE_CONFIG_DIR="$PWD/claude-home"
           # The release does not exist yet, so the plugin takes the bundle from here.
@@ -169,7 +176,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: v${{ needs.package.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: dist
