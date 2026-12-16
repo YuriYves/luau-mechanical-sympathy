@@ -8,7 +8,9 @@
 #include "lobject.h"
 
 #include <algorithm>
+#include <cstdarg>
 #include <cstdio>
+#include <utility>
 
 namespace lms {
 	namespace {
@@ -47,19 +49,23 @@ namespace lms {
 			return Label;
 		}
 
-		std::string formatTime(double Ns) {
-			char Buf[48];
-			if (Ns >= 1e6)
-				std::snprintf(Buf, sizeof(Buf), "%.2f ms", Ns / 1e6);
-			else if (Ns >= 1e3)
-				std::snprintf(Buf, sizeof(Buf), "%.2f us", Ns / 1e3);
-			else
-				std::snprintf(Buf, sizeof(Buf), "%.1f ns", Ns);
-			return Buf;
-		}
-
 		double frameShare(double Ns, double Hz) { return 100.0 * Ns / (1e9 / Hz); }
 	} // namespace
+
+	std::string format(const char *Format, ...) {
+		va_list Args, Again;
+		va_start(Args, Format);
+		va_copy(Again, Args);
+		std::string Out(size_t(std::max(std::vsnprintf(nullptr, 0, Format, Args), 0)), '\0');
+		std::vsnprintf(Out.data(), Out.size() + 1, Format, Again);
+		va_end(Again);
+		va_end(Args);
+		return Out;
+	}
+
+	std::string formatTime(double Ns) {
+		return Ns >= 1e6 ? format("%.2f ms", Ns / 1e6) : Ns >= 1e3 ? format("%.2f us", Ns / 1e3) : format("%.1f ns", Ns);
+	}
 
 	//===----------------------------------------------------------------------===//
 	// JSON
@@ -218,37 +224,41 @@ namespace lms {
 		}
 	}
 
-	void printVerdict(const Verdict &V, const std::string &PathA, const std::string &PathB) {
-		std::printf("\nVERDICT: %s", V.label());
+	std::string verdictText(const Verdict &V, const std::string &NameA, const std::string &NameB) {
+		std::string Out = std::string("VERDICT: ") + V.label();
 		if (V.faster >= 0)
-			std::printf(" (%s)", V.faster == 0 ? PathA.c_str() : PathB.c_str());
+			Out += " (" + (V.faster == 0 ? NameA : NameB) + ")";
 		if (V.kind == Verdict::Kind::Tie)
-			std::printf(": difference %.1f%% is within model error (+-%.0f%%)\n", V.differencePct, V.errorPct);
-		else
-			std::printf(": faster by %.1f%% (confidence %.0f%%, model error +-%.0f%%)\n", V.differencePct,
+			return Out + format(": difference %.1f%% is within model error (+-%.0f%%)\n", V.differencePct, V.errorPct);
+		return Out + format(": faster by %.1f%% (confidence %.0f%%, model error +-%.0f%%)\n", V.differencePct,
 			100 * V.confidence, V.errorPct);
 	}
 
-	void printBytecode(const std::vector<Function> &Functions, const TraceMap &Traced,
-		const std::vector<std::string> &SourceLines) {
+	std::string bytecodeText(const std::vector<Function> &Functions, const TraceMap &Traced,
+		const std::vector<std::string> &SourceLines, int FirstLine, int LastLine) {
+		std::string Out;
 		for (const Function &F : Functions) {
 			auto It = Traced.find(F.proto);
-			std::printf("function %s (line %d)\n", F.name.empty() ? "<main>" : F.name.c_str(), F.lineDefined);
-			int LastLine = -1;
+			std::string Header = format("function %s (line %d)\n", F.name.empty() ? "<main>" : F.name.c_str(), F.lineDefined);
+			int Line = -1;
 			for (const Instr &I : F.code) {
-				if (I.line != LastLine) {
-					LastLine = I.line;
+				if (I.line < FirstLine || I.line > LastLine)
+					continue;
+				Out += std::exchange(Header, "");
+				if (I.line != Line) {
+					Line = I.line;
 					std::string Code = I.line > 0 && size_t(I.line) <= SourceLines.size() ? trim(SourceLines[size_t(I.line) - 1])
 						: std::string();
-					std::printf("  %4d: %s\n", I.line, Code.c_str());
+					Out += format("  %4d: ", I.line) + Code + "\n";
 				}
-				std::printf("      %4d  %-14s A=%-3d B=%-3d C=%-3d D=%-6d", I.pc, opName(I.op), I.a, I.b, I.c, I.d);
+				Out += format("      %4d  %-14s A=%-3d B=%-3d C=%-3d D=%-6d", I.pc, opName(I.op), I.a, I.b, I.c, I.d);
 				if (I.target >= 0)
-					std::printf(" -> %d", I.target);
+					Out += format(" -> %d", I.target);
 				if (It != Traced.end())
-					std::printf("   x%.0f", It->second[size_t(I.pc)].count);
-				std::printf("\n");
+					Out += format("   x%.0f", It->second[size_t(I.pc)].count);
+				Out += "\n";
 			}
 		}
+		return Out;
 	}
 } // namespace lms

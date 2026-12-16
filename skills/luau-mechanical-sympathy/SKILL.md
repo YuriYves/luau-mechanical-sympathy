@@ -13,6 +13,7 @@ Most code does not need any of this. A function that runs once per click can be 
 
 The tools live in `tools/` inside this skill.
 - `tools/lms`: a command line tool that runs a Luau file in an instrumented Luau 0.750 VM and predicts its cost in Roblox. Check for `tools/lms/build/lms` (`lms.exe` on Windows). If it is missing, run `bash tools/lms/build.sh`. That needs git, CMake, Ninja and a C++17 compiler. If any of these is missing, install it before building, and tell the user what you installed. When lms warns that its model is older than the Luau it runs, `lms update` brings the latest copy of the skill from GitHub. To predict Roblox on this computer instead of the calibration machine, run `lms build` once.
+- The same tool as an MCP server (`lms mcp`). If `cost`, `compare`, `compiler`, `solutions` and `reference` are in your tool list, use them instead of the command line: they take code as text and show the cost of every line. How to register it is in [tools.md](references/tools.md#as-an-mcp-server).
 - `tools/Bench.luau`: a module for timing real code inside Studio. It needs Studio and a way to run code there (the Command Bar, a plugin, or the Studio MCP server).
 Usage is in [tools.md](references/tools.md).
 

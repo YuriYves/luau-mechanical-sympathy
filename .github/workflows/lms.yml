@@ -54,6 +54,10 @@ jobs:
       - name: Solution tests
         run: build/lms solutions check
 
+      - name: MCP server
+        shell: bash
+        run: $(command -v python3 || command -v python) test_mcp.py
+
       - name: Profile this runner
         run: |
           build/lms build | tee profile.txt

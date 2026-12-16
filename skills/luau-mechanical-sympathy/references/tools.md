@@ -12,6 +12,7 @@ lms trace FILE         per-instruction execution facts as JSON
 lms solutions ...      the skill's catalog of tested solutions (see below)
 lms flags              the Luau flags lms sets, with where each value was read
 lms --version          lms, the Luau it runs, and the Luau the model was calibrated on
+lms mcp                serve these tools to an agent over MCP (see below)
 lms update             bring this copy of the skill up to the latest on GitHub and rebuild lms
 lms build              time a few benchmarks here and predict Roblox on this computer from then on
 ```
@@ -22,6 +23,31 @@ Useful options:
 - `--plain`: plain Luau, without the Roblox globals.
 - `--nogc`: price allocation as a short benchmark sees it, without the collector's later work.
 - `--static --trip N`: do not run the file and assume every loop runs N times. Much less accurate. Use it only when the code cannot run even with the mock.
+
+### As an MCP server
+
+`lms mcp` serves the same analysis as MCP tools, so an agent sees them in its tool list and sends code as text, without writing files first.
+| Tool | What it answers |
+| :-- | :-- |
+| `cost` | what each line costs per run, how often it ran, its share of the total; allocations, mispredictions, engine calls; which functions never ran |
+| `compare` | which of two versions is faster, how sure that is, and where the difference comes from |
+| `compiler` | the cost Luau's compiler gives each function, what it inlined, unrolled or made a builtin, and why not; bytecode on request |
+| `solutions` | the catalog: search by words, read one by id |
+| `reference` | these reference files: a topic, or the lines that match a text |
+
+`cost` and `compare` take the code under test and the workload apart. The workload (`run`) goes after the code in the same scope, so it sees the code's locals; when the code is a ModuleScript, `run` gets what it returns as `module`. Code stops after 10 seconds or 1 GB.
+
+To register it, point the client at the executable. Claude Code:
+```
+claude mcp add luau-mechanical-sympathy -- /path/to/skill/tools/lms/build/lms mcp
+```
+Other clients take the same thing as JSON:
+```json
+{"mcpServers": {"luau-mechanical-sympathy": {"command": "/path/to/skill/tools/lms/build/lms", "args": ["mcp"]}}}
+```
+The server speaks MCP 2026-07-28 and the revisions before it that start with `initialize`. `python tools/lms/test_mcp.py` checks both.
+
+The compiler's costs are not times. They count roughly one unit per instruction, and Luau uses them only to decide what to inline and unroll. `lms` reads them from the bytecode to explain those decisions; the times come from the measured model.
 
 ### Writing a file lms can score
 

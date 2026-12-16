@@ -335,18 +335,25 @@ namespace lms {
 			return 0;
 		}
 
+		const Solution &requireSolution(const std::vector<Solution> &All, const std::string &Id) {
+			if (const Solution *S = findSolution(All, Id))
+				return *S;
+			std::string Near;
+			for (const Solution &O : All)
+				if (O.id().find(Id) != std::string::npos || Id.find(O.id()) != std::string::npos)
+					Near += " " + O.id();
+			throw std::runtime_error("no solution '" + Id + "'" + (Near.empty() ? "" : "; did you mean:" + Near));
+		}
+
+		std::string sourceText(const Solution &S, const std::string &Code) {
+			return "\n## Source: " + S.get("module") + "\n\n" + (S.dir / S.get("module")).string() + "\n\n```luau\n" + Code + "```\n";
+		}
+
 		int runGet(const Arguments &A, const fs::path &Root) {
 			if (A.words.size() != 1)
 				throw std::runtime_error("get needs one solution id (see lms solutions list)");
 			std::vector<Solution> All = loadAll(Root);
-			const Solution *S = findSolution(All, A.words[0]);
-			if (!S) {
-				std::string Near;
-				for (const Solution &O : All)
-					if (O.id().find(A.words[0]) != std::string::npos || A.words[0].find(O.id()) != std::string::npos)
-						Near += " " + O.id();
-				throw std::runtime_error("no solution '" + A.words[0] + "'" + (Near.empty() ? "" : "; did you mean:" + Near));
-			}
+			const Solution *S = &requireSolution(All, A.words[0]);
 			fs::path Module = S->dir / S->get("module");
 			std::string Code = readText(Module);
 
@@ -369,8 +376,7 @@ namespace lms {
 					join(S->dependencies, ", ").c_str());
 			if (A.doc)
 				return 0;
-			std::printf("\n## Source: %s\n\n%s\n\n```luau\n%s```\n", S->get("module").c_str(), Module.string().c_str(),
-				Code.c_str());
+			std::fputs(sourceText(*S, Code).c_str(), stdout);
 			return 0;
 		}
 
@@ -541,6 +547,38 @@ namespace lms {
 			return A;
 		}
 	} // namespace
+
+	std::string solutionsText(const std::vector<std::string> &Words) {
+		std::vector<Solution> All = loadAll(localSolutions());
+		std::vector<std::pair<int, const Solution *>> Found;
+		for (const Solution &S : All) {
+			int Hits = 0;
+			for (const std::string &W : Words) {
+				Arguments One;
+				One.words = {W};
+				Hits += matches(S, One);
+			}
+			if (Hits > 0 || Words.empty())
+				Found.emplace_back(-Hits, &S);
+		}
+		std::stable_sort(Found.begin(), Found.end(), [](const auto &A, const auto &B) { return A.first < B.first; });
+		std::string Out;
+		for (const auto &[Hits, S] : Found)
+			Out += S->id() + ": " + S->get("summary") + " [" + join(S->tags, ", ") + "]\n";
+		return Out;
+	}
+
+	std::string solutionText(const std::string &Id, const std::string &Part) {
+		std::vector<Solution> All = loadAll(localSolutions());
+		const Solution &S = requireSolution(All, Id);
+		std::string Code = Part == "doc" ? "" : readText(S.dir / S.get("module"));
+		if (Part == "code")
+			return Code;
+		std::string Out = S.body;
+		if (!S.dependencies.empty())
+			Out += "\nRequires the solutions " + join(S.dependencies, ", ") + ", as sibling modules.\n";
+		return Part == "doc" ? Out : Out + sourceText(S, Code);
+	}
 
 	int runSolutions(int Argc, char **Argv) {
 		Arguments A = parse(Argc, Argv);

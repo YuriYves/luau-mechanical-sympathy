@@ -92,6 +92,9 @@ namespace lms {
 	struct RuntimeOptions {
 		int optimizationLevel = 2;
 		bool roblox = true;
+		/// Limits for code nobody has looked at (the MCP server): run() stops with an error past either. 0 for none.
+		double maxSeconds = 0.0;
+		size_t maxBytes = 0;
 	};
 
 	/// A module loaded by require("./Name"). Its instructions carry line numbers shifted by index * kModuleLineStride, so reports can tell them apart.
@@ -113,6 +116,9 @@ namespace lms {
 
 		Runtime(const Runtime &) = delete;
 		Runtime &operator=(const Runtime &) = delete;
+
+		/// The allocator of the VM; \p Ud is the Heap.
+		static void *allocate(void *Ud, void *Ptr, size_t OldSize, size_t NewSize);
 
 		/// Compiles and loads \p Source. Throws std::runtime_error on errors.
 		void load(std::string_view Source, const std::string &ChunkName);
@@ -137,6 +143,11 @@ namespace lms {
 
 	private:
 		RuntimeOptions Options;
+		/// What the VM holds, and Options.maxBytes.
+		struct Memory {
+			size_t used = 0;
+			size_t limit = 0;
+		} Heap;
 		lua_State *L = nullptr;
 		lua_State *Thread = nullptr;
 		int BenchRef = -1;

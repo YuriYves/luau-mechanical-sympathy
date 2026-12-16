@@ -144,6 +144,17 @@ namespace lms::json {
 						fail("bad unicode escape");
 					unsigned Code = std::strtoul(std::string(Text.substr(Pos, 4)).c_str(), nullptr, 16);
 					Pos += 4;
+					// A character past U+FFFF takes two escapes.
+					if (Code >= 0xD800 && Code < 0xDC00 && Pos + 6 <= Text.size() && Text.substr(Pos, 2) == "\\u") {
+						unsigned Low = std::strtoul(std::string(Text.substr(Pos + 2, 4)).c_str(), nullptr, 16);
+						Pos += 6;
+						Code = 0x10000 + ((Code - 0xD800) << 10) + ((Low - 0xDC00) & 0x3FF);
+						Out += char(0xF0 | (Code >> 18));
+						Out += char(0x80 | ((Code >> 12) & 0x3F));
+						Out += char(0x80 | ((Code >> 6) & 0x3F));
+						Out += char(0x80 | (Code & 0x3F));
+						break;
+					}
 					if (Code < 0x80) {
 						Out += char(Code);
 					} else if (Code < 0x800) {
@@ -223,8 +234,14 @@ namespace lms::json {
 				Out += char(C);
 			} else if (C == '\n') {
 				Out += "\\n";
+			} else if (C == '\t') {
+				Out += "\\t";
 			} else if (C >= 32) {
 				Out += char(C);
+			} else {
+				char Buf[8];
+				std::snprintf(Buf, sizeof(Buf), "\\u%04x", unsigned(C));
+				Out += Buf;
 			}
 		}
 		Out += '"';

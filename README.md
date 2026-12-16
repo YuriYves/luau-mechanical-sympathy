@@ -26,6 +26,8 @@ Copy `skills/luau-mechanical-sympathy` into your agent's skills folder. The firs
 ## Usage
 `lms` runs a Luau file in an instrumented Luau VM and predicts its cost in Roblox, in *VM cycles* (we measure 1 cycle as the cost of `LOADNIL`, about 1.25 ns on the calibration machine). `lms score FILE --per N` gives the cost per call and its share of a frame. `lms compare A B` says whether one version is significantly faster, with a confidence. `Bench.luau` does the same comparison by timing the real code inside Roblox Studio.
 
+`lms mcp` offers the same as an [MCP server](skills/luau-mechanical-sympathy/references/tools.md#as-an-mcp-server), so any agent that speaks MCP finds the tools by itself: the cost of each line, comparing two versions, what the compiler did, the solutions and the reference files.
+
 ## Solutions
 `solutions/` is a catalog of modules for problems that come up again and again in Roblox performance work: sparse sets for activity lists, a spatial hash grid, an influence field, a bank of damped springs solved in closed form, time slicer, priority queue for update scheduling, signed distance functions, Motor6D-driven parts, batched EditableMesh writes, network snapshots packed into buffers, and interactive grass chunk built from several of them.
 

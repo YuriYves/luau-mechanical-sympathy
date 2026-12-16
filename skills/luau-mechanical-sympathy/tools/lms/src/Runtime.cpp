@@ -54,6 +54,11 @@ namespace lms {
 			int currentPc = -1;
 			bool inMock = false;
 
+			double maxSeconds = 0.0;
+			std::chrono::steady_clock::time_point deadline;
+			uint64_t steps = 0;
+			bool expired = false;
+
 			// Since Luau 0.744 a table's array part grows into a new block and the old one is freed, where it used to be realloc'd. The cost model was fitted on realloc growth (new size minus old size), so a store that grew the array gets the old array's bytes back.
 			Site *growthSite = nullptr;
 			LuaTable *growthTable = nullptr;
@@ -342,6 +347,11 @@ namespace lms {
 
 		void onStep(lua_State *L, lua_Debug *) {
 			Tracer &T = *tracerOf(L);
+			// Past the deadline every step fails, so that a pcall in the code cannot swallow the error and go on.
+			if (T.maxSeconds > 0 && (T.expired || ((++T.steps & 4095) == 0 && std::chrono::steady_clock::now() > T.deadline))) {
+				T.expired = true;
+				luaL_error(L, "stopped after %g s: run fewer iterations", T.maxSeconds);
+			}
 			settleGrowth(T);
 			CallInfo *Ci = L->ci;
 			if (Site *Built = std::exchange(T.resultSite, nullptr))
@@ -475,14 +485,6 @@ namespace lms {
 				T.growthGross += double(NewSize - OldSize);
 		}
 
-		void *allocate(void *, void *Ptr, size_t, size_t NewSize) {
-			if (NewSize == 0) {
-				std::free(Ptr);
-				return nullptr;
-			}
-			return std::realloc(Ptr, NewSize);
-		}
-
 		int silentPrint(lua_State *) { return 0; }
 
 		constexpr const char *kModulesKey = "lms_modules";
@@ -563,8 +565,21 @@ namespace lms {
 	// Runtime
 	//===----------------------------------------------------------------------===//
 
+	void *Runtime::allocate(void *Ud, void *Ptr, size_t OldSize, size_t NewSize) {
+		Memory &Heap = *static_cast<Memory *>(Ud);
+		if (NewSize > OldSize && Heap.limit && Heap.used + (NewSize - OldSize) > Heap.limit)
+			return nullptr;
+		Heap.used += NewSize - OldSize;
+		if (NewSize == 0) {
+			std::free(Ptr);
+			return nullptr;
+		}
+		return std::realloc(Ptr, NewSize);
+	}
+
 	Runtime::Runtime(RuntimeOptions Opts, std::string_view MockSource) : Options(Opts) {
-		L = lua_newstate(allocate, nullptr);
+		Heap.limit = Options.maxBytes;
+		L = lua_newstate(allocate, &Heap);
 		luaL_openlibs(L);
 		lua_pushcfunction(L, silentPrint, "print");
 		lua_setglobal(L, "print");
@@ -607,6 +622,8 @@ namespace lms {
 
 	std::unordered_map<const Proto *, SiteTable> Runtime::run() {
 		Tracer T;
+		T.maxSeconds = Options.maxSeconds;
+		T.deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(int64_t(Options.maxSeconds * 1000));
 		lua_Callbacks *Cb = lua_callbacks(L);
 		Cb->userdata = &T;
 		Cb->debugstep = onStep;

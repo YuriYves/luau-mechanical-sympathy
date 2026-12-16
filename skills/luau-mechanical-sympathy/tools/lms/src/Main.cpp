@@ -5,6 +5,7 @@
 #include "Embedded.h"
 #include "Flags.h"
 #include "Json.h"
+#include "Mcp.h"
 #include "Model.h"
 #include "Provenance.h"
 #include "Report.h"
@@ -39,6 +40,7 @@ namespace {
     bytecode FILE    bytecode per source line with execution counts
     remarks FILE     source with the compiler's remarks: what was inlined, unrolled, made a builtin
     solutions        the skill's catalog of solutions: list, get ID, check (lms solutions help)
+    mcp              serve these tools to an agent over the Model Context Protocol (stdin and stdout)
     flags            the Luau flags, set as Roblox Studio sets them (lms flags help)
     build            time a few benchmarks here and make lms predict Roblox on this computer (lms anchors help)
     anchors          the benchmarks that rescale the model, in Studio or here (lms anchors help)
@@ -187,7 +189,7 @@ namespace {
 		printProvenanceWarnings(M);
 		printScores(M, Files, O.report);
 		if (WithVerdict)
-			printVerdict(V, Files[0].path, Files[1].path);
+			std::printf("\n%s", verdictText(V, Files[0].path, Files[1].path).c_str());
 		return 0;
 	}
 
@@ -210,7 +212,7 @@ namespace {
 		if (O.files.size() != 1)
 			throw std::runtime_error("bytecode needs one file");
 		Analysis A = analyze(O, O.files[0], !O.score.isStatic);
-		printBytecode(A.runtime->functions(), A.traced, A.sourceLines);
+		std::fputs(bytecodeText(A.runtime->functions(), A.traced, A.sourceLines).c_str(), stdout);
 		return 0;
 	}
 } // namespace
@@ -218,6 +220,8 @@ namespace {
 int main(int Argc, char **Argv) {
 	try {
 		lms::applyStudioFlags();
+		if (Argc >= 2 && std::strcmp(Argv[1], "mcp") == 0)
+			return runMcp();
 		if (Argc >= 2 && std::strcmp(Argv[1], "flags") == 0)
 			return runFlags(Argc, Argv);
 		if (Argc >= 2 && std::strcmp(Argv[1], "solutions") == 0)
