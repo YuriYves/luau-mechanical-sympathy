@@ -1,6 +1,6 @@
 """Packs the skill with lms already built, for people without a compiler. The lms workflow runs it for each release.
 
-  python package.py version         the version in CMakeLists.txt; fails when the plugin points at another release
+  python package.py version         the version in CMakeLists.txt; fails when the plugin has another one
   python package.py pack BIN OUT    BIN holds lms.exe (Windows), lms-linux and lms-macos, as many as there are.
                                     Writes to OUT:
                                       luau-mechanical-sympathy.mcpb        the MCP server for every system in BIN
@@ -26,9 +26,11 @@ def read(*path):
 
 def version():
 	found = re.search(r"project\(lms VERSION ([\d.]+)", read(HERE, "CMakeLists.txt").decode()).group(1)
-	server = json.loads(read(REPO, ".claude-plugin", "plugin.json"))["mcpServers"]
-	if server != f"{URL}/releases/download/v{found}/{NAME}.mcpb":
-		sys.exit(f"lms is {found}, but .claude-plugin/plugin.json points at {server}")
+	plugin = json.loads(read(REPO, ".claude-plugin", "plugin.json"))
+	if plugin["mcpServers"] != f"{URL}/releases/download/v{found}/{NAME}.mcpb":
+		sys.exit(f"lms is {found}, but .claude-plugin/plugin.json points at {plugin['mcpServers']}")
+	if plugin.get("version") != found:
+		sys.exit(f"lms is {found}, but the version in .claude-plugin/plugin.json is {plugin.get('version')}")
 	return found
 
 

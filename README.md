@@ -21,7 +21,7 @@ This installs the skill and downloads the server for Windows, macOS or Linux, wi
 /plugin marketplace add YuriYves/luau-mechanical-sympathy
 /plugin install luau-mechanical-sympathy@luau-mechanical-sympathy
 ```
-To update it later, run `claude plugin update luau-mechanical-sympathy@luau-mechanical-sympathy`.
+To update it later, run `/plugin marketplace update luau-mechanical-sympathy` in a session, so that Claude Code sees the new version, and then update it on the plugin's page. In the terminal, `claude plugin update luau-mechanical-sympathy@luau-mechanical-sympathy` does both.
 
 ### Claude Desktop (chat)
 Download `luau-mechanical-sympathy.mcpb` from the [latest release](https://github.com/YuriYves/luau-mechanical-sympathy/releases/latest) and open it with Claude Desktop. It brings the server with its tools, the solutions and the reference files.

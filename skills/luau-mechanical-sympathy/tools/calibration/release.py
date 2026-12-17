@@ -73,7 +73,8 @@ def next_version():
 	old = re.search(r"project\(lms VERSION ([\d.]+)", open(cmake, encoding="utf-8").read()).group(1)
 	major, middle, last = old.split(".")
 	new = f"{major}.{middle}.{int(last) + 1}"
-	for path, before, after in ((cmake, f"VERSION {old}", f"VERSION {new}"), (plugin, f"/v{old}/", f"/v{new}/")):
+	for path, before, after in ((cmake, f"VERSION {old}", f"VERSION {new}"), (plugin, f"/v{old}/", f"/v{new}/"),
+		(plugin, f'"version": "{old}"', f'"version": "{new}"')):
 		text = open(path, encoding="utf-8").read()
 		assert text.count(before) == 1, path
 		open(path, "w", encoding="utf-8", newline="\n").write(text.replace(before, after))

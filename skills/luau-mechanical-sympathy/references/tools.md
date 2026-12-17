@@ -187,7 +187,7 @@ The Luau flags live in `data/flags.json`. `update_flags.sh` regenerates it from 
 
 A copy installed from a release has no need for a compiler, so update it the same way: `claude plugin update` for the plugin, the new zip for the others. `lms update` there fetches the files and then needs the build tools for lms itself.
 
-To publish a release, raise the version in `CMakeLists.txt` and in the address in `.claude-plugin/plugin.json`, and push to `main`. The `lms` workflow builds it, installs it on the three systems, and publishes it. Until it finishes, about ten minutes later, a new install of the plugin gets the skill without the server.
+To publish a release, raise the version in `CMakeLists.txt`, and in `.claude-plugin/plugin.json` both `version` and the address of the server, and push to `main`. The `lms` workflow builds it, installs it on the three systems, and publishes it. Until it finishes, about ten minutes later, a new install of the plugin gets the skill without the server.
 
 ### Other computers
 
