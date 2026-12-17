@@ -1,8 +1,12 @@
-//===--- Bytecode.cpp - Decoded Luau instructions ---------------*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Bytecode.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include "Luau/BytecodeDump.h"
 #include "Luau/BytecodeUtils.h"
@@ -10,16 +14,16 @@
 #include "ldebug.h"
 #include "lobject.h"
 
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
+
 namespace lms {
 	const char *opName(LuauOpcode Op) {
-		// Luau's own names, so new opcodes need no change here. Its table leaves out the two opcodes that never reach the dump (NOP, NATIVECALL).
 		switch (Op) {
-		case LOP_NOP:
-			return "NOP";
-		case LOP_NATIVECALL:
-			return "NATIVECALL";
-		default:
-			return int(Op) >= 0 && int(Op) < LOP__COUNT ? Luau::Bytecode::getLuauOpcodeName(Op) : "?";
+		case LOP_NOP: return "NOP";
+		case LOP_NATIVECALL: return "NATIVECALL";
+		default: return int(Op) >= 0 && int(Op) < LOP__COUNT ? Luau::Bytecode::getLuauOpcodeName(Op) : "?";
 		}
 	}
 
@@ -30,10 +34,8 @@ namespace lms {
 		case LOP_FASTCALL1:
 		case LOP_FASTCALL2:
 		case LOP_FASTCALL2K:
-		case LOP_FASTCALL3:
-			return true;
-		default:
-			return false;
+		case LOP_FASTCALL3: return true;
+		default: return false;
 		}
 	}
 
@@ -48,10 +50,8 @@ namespace lms {
 		case LOP_FORGPREP_INEXT:
 		case LOP_FORGPREP_NEXT:
 		case LOP_FORGLOOP:
-		case LOP_RETURN:
-			return true;
-		default:
-			return isConditional(Op);
+		case LOP_RETURN: return true;
+		default: return isConditional(Op);
 		}
 	}
 
@@ -70,10 +70,8 @@ namespace lms {
 		case LOP_JUMPXEQKN:
 		case LOP_JUMPXEQKS:
 		case LOP_FORNLOOP:
-		case LOP_FORGLOOP:
-			return true;
-		default:
-			return false;
+		case LOP_FORGLOOP: return true;
+		default: return false;
 		}
 	}
 
@@ -104,14 +102,12 @@ namespace lms {
 	}
 
 	const double *numberConstant(const Proto *P, int K) {
-		if (K < 0 || K >= P->sizek || !ttisnumber(&P->k[K]))
-			return nullptr;
+		if (K < 0 || K >= P->sizek || !ttisnumber(&P->k[K])) return nullptr;
 		return &P->k[K].value.n;
 	}
 
 	std::string stringConstant(const Proto *P, int K) {
-		if (K < 0 || K >= P->sizek || !ttisstring(&P->k[K]))
-			return {};
+		if (K < 0 || K >= P->sizek || !ttisstring(&P->k[K])) return {};
 		return getstr(tsvalue(&P->k[K]));
 	}
 
@@ -121,14 +117,10 @@ namespace lms {
 		case LOP_SETTABLEKS:
 		case LOP_NAMECALL:
 		case LOP_GETGLOBAL:
-		case LOP_SETGLOBAL:
-			return stringConstant(P, int(I.aux));
-		case LOP_LOADK:
-			return stringConstant(P, I.d);
-		case LOP_LOADKX:
-			return stringConstant(P, int(I.aux));
-		default:
-			return {};
+		case LOP_SETGLOBAL: return stringConstant(P, int(I.aux));
+		case LOP_LOADK: return stringConstant(P, I.d);
+		case LOP_LOADKX: return stringConstant(P, int(I.aux));
+		default: return {};
 		}
 	}
 } // namespace lms

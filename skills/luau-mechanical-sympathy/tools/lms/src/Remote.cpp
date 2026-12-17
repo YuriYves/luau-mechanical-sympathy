@@ -1,8 +1,12 @@
-//===--- Remote.cpp - The skill's folder and its GitHub repository -*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Remote.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <cstdint>
 #include <cstdio>
@@ -52,7 +56,6 @@ namespace lms {
 	int shell(const std::string &Command) {
 		std::fflush(stdout);
 	#if defined(_WIN32)
-		// cmd /c drops the first and last quote of a line that starts with one: wrap it so the inner quotes survive.
 		return std::system(("\"" + Command + "\"").c_str());
 	#else
 		return std::system(Command.c_str());

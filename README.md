@@ -55,9 +55,20 @@ Copy `skills/luau-mechanical-sympathy` into your agent's skills folder and run `
 `lms` runs a Luau file in an instrumented Luau VM and predicts its cost in Roblox, in *VM cycles* (we measure 1 cycle as the cost of `LOADNIL`, about 1.25 ns on the calibration machine). `lms score FILE --per N` gives the cost per call and its share of a frame. `lms compare A B` says whether one version is significantly faster, with a confidence. `Bench.luau` does the same comparison by timing the real code inside Roblox Studio.
 
 As an [MCP server](skills/luau-mechanical-sympathy/references/tools.md#as-an-mcp-server) (`lms mcp`), the agent finds all of this by itself:
-- Tools, which answer in JSON: `lms_score` (the cost of each line), `lms_compare`, `lms_stockfish` (searches for a faster version), `lms_try` (prices many ways to write one thing), `lms_compiler` (what Luau inlined, unrolled or made a builtin), `lms_solutions` and `lms_reference`.
+- Tools, which answer in JSON: `lms_static` (finds slow patterns and leaks in a whole project, without running it), `lms_score` (the cost of each line), `lms_compare`, `lms_stockfish` (searches for a faster version), `lms_try` (prices many ways to write one thing), `lms_compiler` (what Luau inlined, unrolled or made a builtin), `lms_solutions` and `lms_reference`.
 - Resources: every solution and reference file, such as `lms://solutions/sdf` and `lms://reference/costs`.
 - Prompts, which you start yourself (in Claude Code they are slash commands): `optimize`, `line_costs`, `design` and `review`.
+
+### Static
+`lms static PATH` reads a file or a whole project without running it and lists what is likely to be slow, to leak or to be wrong, with the place in the code. It is the first step, and the other tools measure what it points at.
+```
+lms static src
+lms static src --items 500 --only complexity,memory
+lms static rules
+```
+It has 58 rules: loops that grow with the square of the items, engine calls, allocations, remotes and waits in code that runs every frame, connections, threads and tables that only grow, data store mistakes, deprecated API. What each one is worth depends on where the code runs. `lms static` follows the calls from each signal (`Heartbeat`, `PlayerAdded`, a remote) through functions and `require`d files, and prices what it finds with the same cost model, so the same line can be a warning in a loop on Heartbeat and nothing at all when the script loads. Details are in [`tools.md`](skills/luau-mechanical-sympathy/references/tools.md#finding-slow-patterns-in-a-project).
+
+The idea of a performance linter for Luau comes from [luau-perf](https://codeberg.org/rresident/luau-perf), by resident, which has many more rules, can fix some of them by itself, and works well next to this one.
 
 ### Stockfish
 `lms stockfish FILE` looks for a faster version of a file the way a chess engine looks for a move. It knows about 30 small rewrites (walk the values of an array, hoist a read out of a loop, join strings once), plays them alone and combined, and runs the program after each one. A change stays only when the predicted cost goes down and the program leaves the same results. It stops when nothing in reach helps, so running it on its own answer changes nothing.

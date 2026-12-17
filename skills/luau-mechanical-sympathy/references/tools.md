@@ -4,6 +4,7 @@
 
 `lms` compiles a Luau file with the Roblox compiler settings (O2, Roblox vector library), runs it in an instrumented Luau 0.750 VM with the flags Roblox Studio turns on, and prices every executed instruction with costs measured in Studio. It also counts the things bytecode does not show: allocations, mispredicted branches, `__index` lookups, numeric keys that fall into the hash part, calls into the Roblox API. It needs no Roblox, Luau or Python installation.
 ```
+lms static PATH        likely slow patterns, leaks and mistakes in a file or a folder, without running it (see below)
 lms score FILE...      cost, hottest lines, flags; several files are ranked
 lms compare A B        cost of both and a verdict with a confidence
 lms stockfish FILE     search for a faster version that leaves the same results (see below)
@@ -31,6 +32,7 @@ Useful options:
 `lms mcp` serves the same analysis over MCP, so an agent sees the tools in its list and sends code as text, without writing files first. How to install it is in the repository's [README](https://github.com/YuriYves/luau-mechanical-sympathy#installation).
 | Tool | What it answers |
 | :-- | :-- |
+| `lms_static` | what in a file or a whole project is likely to be slow, to leak or to be wrong, how often each place runs, and which functions run every frame |
 | `lms_score` | what each line costs per run, how often it ran, its share of the total; allocations, mispredictions, engine calls; which functions never ran |
 | `lms_compare` | which of two versions is faster, how sure that is, and where the difference comes from |
 | `lms_stockfish` | a faster version of the code, as a diff, with the rule, the cost before and after, the confidence and the assumptions of each change |
@@ -47,9 +49,56 @@ The prompts are ways of working that the user starts: `optimize` (is it worth it
 
 `lms_score` and `lms_compare` take the code under test and the workload apart. The workload (`run`) goes after the code in the same scope, so it sees the code's locals; when the code is a ModuleScript, `run` gets what it returns as `module`. Code stops after 10 seconds or 1 GB.
 
-The server speaks MCP 2026-07-28 and the revisions before it that start with `initialize`. `python tools/lms/test_mcp.py` checks both, and `test_stockfish.py` checks the search.
+The server speaks MCP 2026-07-28 and the revisions before it that start with `initialize`. `python tools/lms/test_mcp.py` checks both, `test_static.py` checks the rules of `lms static`, and `test_stockfish.py` checks the search.
 
 The compiler's costs are not times. They count roughly one unit per instruction, and Luau uses them only to decide what to inline and unroll. `lms` reads them from the bytecode to explain those decisions; the times come from the measured model.
+
+### Finding slow patterns in a project
+
+`lms static PATH` reads a file or every Luau file of a folder, without running them. The other commands need a workload and judge one piece of code; this one tells you where to look.
+```
+lms static src                             errors and warnings, worst first
+lms static src --level info                also what is small or only sometimes true
+lms static src --only memory,network       some categories or rules (--skip leaves them out)
+lms static src --items 500                 the size of loops whose length is not written in the code (100)
+lms static src --fail-on error             exit with 1, for CI
+lms static rules [RULE]                    every rule: why it matters and what to do
+```
+A finding looks like this:
+```
+Enemies.luau:23:20 warning [lookup-often] `Enemy.Model:FindFirstChild("Humanoid")` asks the engine on every turn of the loop at line 21
+    every frame, in a loop; about 23 us per frame with 100 items (0.1% of it); from Heartbeat at line 33
+```
+The second line is what decides the level. `lms static` starts from what makes code run (frame signals, input and property changes, remotes, players joining, loops that wait) and follows the calls through functions and `require`d files, counting the loops on the way. Then it prices the finding with the cost model.
+
+| Level | Meaning |
+| :-- | :-- |
+| `error` | It fails, loses data, or grows without limit |
+| `warning` (default) | It costs at least 0.1% of a frame in code that runs every frame, 0.1 ms in a function whose caller it does not know, 0.5 ms on an event; or it is a likely leak or mistake |
+| `info` | Small, only under some condition, or only while the script loads |
+
+| Category | What its rules look for |
+| :-- | :-- |
+| `complexity` | items against items, searches and shifts inside loops, text joined piece by piece, sorting again every frame, recursion that repeats itself |
+| `engine` | lookups, property reads, lists of instances, spatial queries, instances and tweens made in hot code, parts moved one by one |
+| `frame` | waits, prints, JSON, closures, tables and text keys in code that runs every frame |
+| `network` | messages every frame or once per player, `InvokeClient`, web and data store requests inside loops, tables that a client can fill |
+| `memory` | connections, threads, bindings and per-player entries that nothing removes |
+| `api` | deprecated members, removing from a table while walking it, data store calls without `pcall` or that overwrite each other, results thrown away |
+| `compiler` | `getfenv` and replaced builtins, which turn off the fast paths of the VM, and variables without `local` |
+
+After the findings comes the list of functions that run every frame. Those are the ones to give to `lms score` and `lms stockfish`, with a workload. Many rules also name the solution or the reference file to read next.
+
+To silence a finding that you checked, write `-- lms-ignore: rule` on its line, or alone on the line above. `-- lms-ignore-file: rule` covers the file, and without a rule both cover every rule. Folders of packages (`Packages`, `_Index`, `node_modules`), tests (`.spec`, `.test`, `.story`) and definition files are skipped.
+
+What to keep in mind:
+- It guesses. It does not know the types of your values, how many items there are, or calls made through tables it cannot follow. Read the code before you repeat a finding, and give `--items` the real number when you know it.
+- The costs of calls into the engine and of allocations come from the measured model. Three prices are estimates, not measurements: 2 ns per element walked by a search or a shift, 60 ns per comparison of a sort, and 30 ns per distance test.
+- "Nothing removes it" means nothing in the same file. A table that another module clears is reported if the code does not show it being passed around.
+- It does not repeat Luau's own linter, which Studio and luau-lsp already run.
+- Names of deprecated members, and of methods that wait, come from Roblox's API dump, through [Roblox-Client-Tracker](https://github.com/MaximumADHD/Roblox-Client-Tracker). `python tools/lms/update_api.py` writes `data/api.json` again for a new Studio version.
+
+The idea comes from [luau-perf](https://codeberg.org/rresident/luau-perf) (MIT), a performance linter for Luau with about 260 rules and automatic fixes. No code was taken from it. It judges each pattern by itself and covers more of them; `lms static` has fewer rules, and spends its effort on how often the code runs and what that costs. They work well together.
 
 ### Searching for a faster version
 
@@ -71,7 +120,7 @@ Every change carries its `rule`, `before_cost`, `after_cost` (with `_ns` in the 
 
 `--budget N` limits the programs it runs (300) and `--time S` the seconds (30). Most functions need fewer than 60 runs and a few seconds. A second search of a complete answer, with the same workload, level and alternatives, changes nothing.
 
-Your own ideas can join the search: `--swap 'OLD => NEW | NEW'`, or `alternatives` over MCP. They face the same test as the built-in rules and combine with them. Under "for you to decide" it lists what it will not do by itself: functions the compiler did not inline, loops over pairs that a grid would shorten, engine calls that a cache would save, and the solution that covers each.
+Your own ideas can join the search: `--swap 'OLD => NEW | NEW'`, or `alternatives` over MCP. They face the same test as the built-in rules and combine with them. Nothing proves them beyond that test, so they are marked `unproven` at every level: `d < r * r` in place of `math.sqrt(d) < r` passes any workload where `r` is positive, and is wrong for a negative one. Under "for you to decide" it lists what it will not do by itself: functions the compiler did not inline, loops over pairs that a grid would shorten, engine calls that a cache would save, and the solution that covers each.
 
 `lms try` answers "which of these is cheapest" for as many forms as you like:
 ```

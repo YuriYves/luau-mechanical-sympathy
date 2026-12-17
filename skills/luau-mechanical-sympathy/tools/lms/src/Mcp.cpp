@@ -1,7 +1,5 @@
-//===--- Mcp.cpp - lms as an MCP server -------------------------*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
 //===----------------------------------------------------------------------===//
-// The protocol: tools (McpTools.cpp), resources (the solutions and the reference files, to read without a call) and prompts (ways of working the user can start).
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Mcp.h"
@@ -10,6 +8,10 @@
 #include "McpTools.h"
 #include "Provenance.h"
 #include "Solutions.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <algorithm>
 #include <cstdio>
@@ -26,19 +28,22 @@
 #include <io.h>
 #endif
 
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
+
 namespace lms {
 	namespace {
 		using json::Value;
 
-		/// The revision without a handshake: every request names its version in _meta.
 		constexpr const char *kModernVersion = "2026-07-28";
-		/// Revisions that open with `initialize`, newest first. The server offers the same in all of them.
 		constexpr const char *kLegacyVersions[] = {"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"};
 		constexpr const char *kVersionKey = "io.modelcontextprotocol/protocolVersion";
 		constexpr const char *kServerInfoKey = "io.modelcontextprotocol/serverInfo";
 
 		constexpr const char *kInstructions =
 			"Measured costs of Luau code in Roblox, for code that runs every frame or over large data. "
+			"Use `lms_static` first on a file or a whole project: it reads the code without running it and lists what is likely to be slow or to leak, with how often each place runs. "
 			"Use `lms_score` to see what each line of a function costs and how often it runs, `lms_compare` before claiming that one version is faster, "
 			"`lms_stockfish` to search for a faster version of a function (it tries many small rewrites, and keeps those that cost less and leave the same results), "
 			"`lms_try` to price many ways to write one thing in a single call, "
@@ -57,7 +62,6 @@ namespace lms {
 			Value data;
 		};
 
-		/// JSON text must be UTF-8 and a source file may not be: every byte outside a valid sequence becomes '?'.
 		void makeUtf8(std::string &S) {
 			for (size_t I = 0; I < S.size();) {
 				unsigned char C = static_cast<unsigned char>(S[I]);
@@ -80,7 +84,6 @@ namespace lms {
 
 		Value text(std::string S) { return Value::makeString(std::move(S)); }
 
-		/// The string member \p Key of \p Params, or "".
 		std::string param(const Value &Params, std::string_view Key) {
 			const Value *V = Params.find(Key);
 			return V ? V->string : std::string();
@@ -96,7 +99,6 @@ namespace lms {
 			return object({{"uri", text(Uri)}, {"name", text(Name)}, {"title", text(Title)}, {"description", text(Description)}, {"mimeType", text("text/markdown")}});
 		}
 
-		/// The title of a Markdown document and the names of its sections.
 		std::pair<std::string, std::string> outline(const std::string &Document) {
 			std::string Title, Sections;
 			for (size_t At = 0; At < Document.size();) {
@@ -143,10 +145,8 @@ namespace lms {
 			const char *name;
 			const char *title;
 			const char *description;
-			/// The required argument, and what it is.
 			const char *subject;
 			const char *subjectIs;
-			/// {subject} and {context} stand for the arguments.
 			const char *body;
 		};
 
@@ -192,9 +192,9 @@ Finish with the chosen design, its cost per frame at the expected size and at te
 
 How often it runs and on how much data: {context}
 
-Find the code that runs every frame or over many items, and leave the rest alone. Run `lms_score` on each hot function with a `run` that looks like the real data. For anything you would change, write the change and run `lms_compare` on both versions.
+Start with `lms_static` on the folder or the file: it lists likely problems and the functions that run every frame. Read the code behind each finding before you repeat it, since a rule can be wrong about your case. Leave code that runs rarely alone, unless it leaks or is wrong. Then run `lms_score` on each hot function with a `run` that looks like the real data. For anything you would change, write the change and run `lms_compare` on both versions.
 
-Report the one or two changes that matter, each with its measured gain per frame, the line, and the new code. Do not list micro-optimizations that the comparison calls a TIE. If nothing is worth changing, say that plainly and give the cost per frame that shows it.)"},
+Report the one or two changes that matter, each with its measured gain per frame, the line, and the new code. Add leaks and mistakes that you confirmed, with how they grow or fail. Do not list micro-optimizations that the comparison calls a TIE. If nothing is worth changing, say that plainly and give the cost per frame that shows it.)"},
 		};
 
 		Value promptList() {
@@ -211,15 +211,12 @@ Report the one or two changes that matter, each with its measured gain per frame
 		Value getPrompt(const Value &Params) {
 			const Value *Arguments = Params.find("arguments");
 			for (const Prompt &P : kPrompts) {
-				if (param(Params, "name") != P.name)
-					continue;
+				if (param(Params, "name") != P.name) continue;
 				std::string Subject = Arguments ? param(*Arguments, P.subject) : "", Context = Arguments ? param(*Arguments, "context") : "";
-				if (Subject.empty())
-					throw RpcError{-32602, std::string("missing argument ") + P.subject, Value()};
+				if (Subject.empty()) throw RpcError{-32602, std::string("missing argument ") + P.subject, Value()};
 				if (Context.empty())
 					Context = "not given. Find it in the code that calls it, and ask if that does not tell.";
 				std::string Body = P.body;
-				// The context first: it comes after the subject, so what the user wrote is never searched.
 				Body.replace(Body.find("{context}"), 9, Context);
 				Body.replace(Body.find("{subject}"), 9, Subject);
 				Value Messages = Value::makeArray();
@@ -246,8 +243,7 @@ Report the one or two changes that matter, each with its measured gain per frame
 		Value runTool(const Value &Params) {
 			std::string Name = param(Params, "name");
 			const Value *Arguments = Params.find("arguments");
-			if (!hasTool(Name))
-				throw RpcError{-32602, "unknown tool " + Name, Value()};
+			if (!hasTool(Name)) throw RpcError{-32602, "unknown tool " + Name, Value()};
 			ToolResult Reply;
 			bool IsError = false;
 			try {
@@ -274,8 +270,7 @@ Report the one or two changes that matter, each with its measured gain per frame
 			if (Method == "initialize") {
 				std::string Chosen = kLegacyVersions[0];
 				for (const char *V : kLegacyVersions)
-					if (param(Params, "protocolVersion") == V)
-						Chosen = V;
+					if (param(Params, "protocolVersion") == V) Chosen = V;
 				return object({{"protocolVersion", text(Chosen)}, {"capabilities", Capabilities}, {"serverInfo", serverInfo()}, {"instructions", text(kInstructions)}});
 			}
 			if (Method == "ping")
@@ -304,8 +299,7 @@ Report the one or two changes that matter, each with its measured gain per frame
 					Result = getPrompt(Params);
 				else if (Method == "tools/call")
 					Result = runTool(Params);
-				else
-					throw RpcError{-32601, "method not found: " + Method, Value()};
+				else throw RpcError{-32601, "method not found: " + Method, Value()};
 			}
 			if (Version || Method == "server/discover") {
 				Result.set("resultType", text("complete"));
@@ -318,7 +312,6 @@ Report the one or two changes that matter, each with its measured gain per frame
 			return Result;
 		}
 
-		/// The answer to one line of input, or "" when it needs none (a notification).
 		std::string answer(const std::string &Line) {
 			Value Id, Outcome;
 			const char *Key = "result";
@@ -326,14 +319,10 @@ Report the one or two changes that matter, each with its measured gain per frame
 				Value Message;
 				try {
 					Message = json::parse(Line);
-				} catch (const std::exception &E) {
-					throw RpcError{-32700, std::string("parse error: ") + E.what(), Value()};
-				}
+				} catch (const std::exception &E) { throw RpcError{-32700, std::string("parse error: ") + E.what(), Value()}; }
 				const Value *Method = Message.find("method"), *Sender = Message.find("id"), *Params = Message.find("params");
-				if (!Message.isObject() || !Method || Method->kind != Value::Kind::String)
-					throw RpcError{-32600, "invalid request", Value()};
-				if (!Sender)
-					return "";
+				if (!Message.isObject() || !Method || Method->kind != Value::Kind::String) throw RpcError{-32600, "invalid request", Value()};
+				if (!Sender) return "";
 				Id = *Sender;
 				Outcome = handle(Method->string, Params && Params->isObject() ? *Params : Value::makeObject());
 			} catch (const RpcError &E) {
@@ -350,18 +339,16 @@ Report the one or two changes that matter, each with its measured gain per frame
 			return Reply;
 		}
 	} // namespace
-
+	
 	int runMcp() {
-#ifdef _WIN32
-		_setmode(_fileno(stdin), _O_BINARY);
-		_setmode(_fileno(stdout), _O_BINARY);
-#endif
+		#ifdef _WIN32
+				_setmode(_fileno(stdin), _O_BINARY);
+				_setmode(_fileno(stdout), _O_BINARY);
+		#endif
 		for (std::string Line; std::getline(std::cin, Line);) {
-			if (!Line.empty() && Line.back() == '\r')
-				Line.pop_back();
+			if (!Line.empty() && Line.back() == '\r') Line.pop_back();
 			std::string Reply = Line.empty() ? "" : answer(Line);
-			if (Reply.empty())
-				continue;
+			if (Reply.empty()) continue;
 			Reply += '\n';
 			std::fwrite(Reply.data(), 1, Reply.size(), stdout);
 			std::fflush(stdout);

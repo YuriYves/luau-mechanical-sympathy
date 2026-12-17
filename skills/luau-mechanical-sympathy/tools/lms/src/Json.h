@@ -1,13 +1,17 @@
-//===--- Json.h - Minimal JSON value, parser and writer ---------*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
-//===----------------------------------------------------------------------===//
-
 #pragma once
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
 
 namespace lms::json {
 	struct Value {
@@ -26,9 +30,7 @@ namespace lms::json {
 		static Value makeArray();
 		static Value makeObject();
 
-		/// Returns the member named \p Key, or nullptr.
 		const Value *find(std::string_view Key) const;
-		/// Returns the number member \p Key, or \p Fallback when absent.
 		double numberOr(std::string_view Key, double Fallback) const;
 
 		Value &push(Value V);
@@ -38,10 +40,7 @@ namespace lms::json {
 		bool isArray() const { return kind == Kind::Array; }
 		bool isNumber() const { return kind == Kind::Number; }
 	};
-
-	/// Parses \p Text. Throws std::runtime_error on malformed input.
+	
 	Value parse(std::string_view Text);
-
-	/// Serializes \p V; \p Indent < 0 writes a single line.
 	std::string dump(const Value &V, int Indent = -1);
-} // namespace lms::json
+}

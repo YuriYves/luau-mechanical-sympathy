@@ -1,5 +1,5 @@
-//===--- Flags.cpp - Luau flags as Roblox Studio sets them ------*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Flags.h"
@@ -8,6 +8,10 @@
 #include "Provenance.h"
 
 #include "Luau/Common.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <cstdio>
 #include <cstring>
@@ -19,6 +23,10 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
 
 namespace lms {
 	namespace {
@@ -53,7 +61,6 @@ namespace lms {
 		std::map<std::string, bool> Defaults;
 		std::map<std::string, FlagState> Applied;
 
-		/// The name Roblox knows the flag by: LUAU_FLAGVERSION appends its version.
 		std::string externalName(const Luau::FValue<bool> &Flag) {
 			return Flag.version ? std::string(Flag.name) + std::to_string(Flag.version) : std::string(Flag.name);
 		}
@@ -115,10 +122,8 @@ namespace lms {
 		}
 
 		int printStudioScript() {
-			// One line, for the command bar. GetFFlag fails on names this Studio does not know: those are left out.
 			std::string Names;
-			for (const auto &[Name, Default] : Defaults)
-				Names += (Names.empty() ? "\"" : ", \"") + Name + "\"";
+			for (const auto &[Name, Default] : Defaults) Names += (Names.empty() ? "\"" : ", \"") + Name + "\"";
 			std::printf("local o = {} for _, n in {%s} do local ok, v = pcall(function() return settings():GetFFlag(n) end) "
 				"if ok then table.insert(o, string.format(\"%%q: %%s\", n, tostring(v))) end end "
 				"print(string.format('{\"studio_version\": %%q, \"flags\": {%%s}}', version(), "
@@ -128,8 +133,7 @@ namespace lms {
 		}
 
 		int update(const std::string &EndpointPath, const std::string &StudioPath, std::string StudioVersion) {
-			if (EndpointPath.empty() && StudioPath.empty())
-				throw std::runtime_error("flags --update needs --endpoint FILE, --studio FILE or both");
+			if (EndpointPath.empty() && StudioPath.empty()) throw std::runtime_error("flags --update needs --endpoint FILE, --studio FILE or both");
 
 			json::Value Previous = json::parse(embeddedFlags());
 			std::map<std::string, FlagState> Old = readFlags(Previous);
@@ -150,15 +154,13 @@ namespace lms {
 			if (!EndpointPath.empty()) {
 				json::Value Settings = json::parse(readFile(EndpointPath));
 				const json::Value *App = Settings.find("applicationSettings");
-				if (!App)
-					throw std::runtime_error(EndpointPath + ": no applicationSettings");
+				if (!App) throw std::runtime_error(EndpointPath + ": no applicationSettings");
 				for (const auto &[Key, V] : App->object)
-					if (V.kind == json::Value::Kind::String)
-						Endpoint[Key] = V.string == "True" || V.string == "true";
+					if (V.kind == json::Value::Kind::String) Endpoint[Key] = V.string == "True" || V.string == "true";
 				NewMeta.endpointRead = today();
 			}
-			if (!StudioVersion.empty())
-				NewMeta.studioVersion = StudioVersion;
+			
+			if (!StudioVersion.empty()) NewMeta.studioVersion = StudioVersion;
 
 			json::Value Out = json::Value::makeObject();
 			json::Value &M = Out.set("meta", json::Value::makeObject());
@@ -166,9 +168,11 @@ namespace lms {
 			M.set("studio_version", json::Value::makeString(NewMeta.studioVersion));
 			M.set("studio_read", json::Value::makeString(NewMeta.studioRead));
 			M.set("endpoint_read", json::Value::makeString(NewMeta.endpointRead));
-			std::map<std::string, FlagState> New; // sorted, so the file diffs cleanly
+			
+			std::map<std::string, FlagState> New;
 
 			int Changed = 0;
+			
 			for (Luau::FValue<bool> *Flag = Luau::FValue<bool>::list; Flag; Flag = Flag->next) {
 				std::string Name = externalName(*Flag);
 				if (New.count(Name))
@@ -185,8 +189,10 @@ namespace lms {
 				if (InEndpoint != Endpoint.end() && S.source == "studio" && InEndpoint->second != S.value)
 					std::fprintf(stderr, "  %s: Studio has %s, the endpoint %s (kept Studio's)\n", Name.c_str(),
 						S.value ? "true" : "false", InEndpoint->second ? "true" : "false");
+						
 				auto Prev = Old.find(Name);
 				bool OldValue = Prev != Old.end() ? Prev->second.value : Defaults[Name];
+				
 				if (OldValue != S.value) {
 					++Changed;
 					std::fprintf(stderr, "  %s: %s -> %s (%s)\n", Name.c_str(), OldValue ? "true" : "false",
@@ -223,13 +229,15 @@ namespace lms {
 
 	int runFlags(int Argc, char **Argv) {
 		std::string Command, EndpointPath, StudioPath, StudioVersion;
+		
 		for (int I = 2; I < Argc; ++I) {
 			std::string A = Argv[I];
+			
 			auto Value = [&]() -> std::string {
-				if (I + 1 >= Argc)
-					throw std::runtime_error("missing value for " + A);
+				if (I + 1 >= Argc) throw std::runtime_error("missing value for " + A);
 				return Argv[++I];
 			};
+			
 			if (A == "--endpoint")
 				EndpointPath = Value();
 			else if (A == "--studio")
@@ -238,17 +246,14 @@ namespace lms {
 				StudioVersion = Value();
 			else if (A == "--update" || A == "--studio-script" || A == "help" || A == "--help")
 				Command = A;
-			else
-				throw std::runtime_error("unknown flags option " + A);
+			else throw std::runtime_error("unknown flags option " + A);
 		}
 		if (Command == "help" || Command == "--help") {
 			std::fputs(kUsage, stdout);
 			return 0;
 		}
-		if (Command == "--studio-script")
-			return printStudioScript();
-		if (Command == "--update")
-			return update(EndpointPath, StudioPath, StudioVersion);
+		if (Command == "--studio-script") return printStudioScript();
+		if (Command == "--update") return update(EndpointPath, StudioPath, StudioVersion);
 		return printList();
 	}
 } // namespace lms

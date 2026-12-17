@@ -140,6 +140,10 @@ def tools(s):
 	# A line of the source that looks like a remark stays a line of the source.
 	s.ok("lms_compiler", "remark", code="-- remark: mine\nlocal t = {}")
 	assert [r["line"] for r in s.data["remarks"]] == [2], s.data["remarks"]
+	# test_static.py checks every rule.
+	s.ok("lms_static", "warning [print-often]", "from Heartbeat at line 1", code="game:GetService('RunService').Heartbeat:Connect(function() print(1) end)")
+	assert [(f["rule"], f["line"]) for f in s.data["findings"]] == [("print-often", 1)] and s.data["hot"], s.data
+	s.ok("lms_static", "0 errors, 0 warnings", code=STEP)
 	# test_stockfish.py checks these two in depth.
 	s.ok("lms_stockfish", "faster", "assumes", code="local t = {}\nfor i = 1, 99 do t[i] = i end\nlocal s = 0\nfor i = 1, #t do s += t[i] end")
 	assert s.data["changed"] and s.data["complete"] and "in t do" in s.data["diff"]
@@ -195,6 +199,8 @@ def misuse(s):
 	s.fails("lms_score", "code:2", code="local x = 1\nlocal = 2")
 	s.fails("lms_score", "boom", code="error('boom')")
 	s.fails("lms_score", "must be a string", code=5)
+	s.fails("lms_static", "give either `code` or `path`")
+	s.fails("lms_static", "no rule or category", code="return 1", only=["nope"])
 	s.fails("lms_solutions", "did you mean: sparse-set", id="sparse")
 	s.fails("lms_reference", "no topic", topic="nope")
 	start = time.time()

@@ -1,5 +1,5 @@
-//===--- Solutions.cpp - The skill's catalog of solutions -------*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Solutions.h"
@@ -8,6 +8,10 @@
 #include "Json.h"
 #include "Remote.h"
 #include "Runtime.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <algorithm>
 #include <cctype>
@@ -22,6 +26,10 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
 
 namespace fs = std::filesystem;
 namespace lms {
@@ -65,11 +73,8 @@ namespace lms {
 			std::map<std::string, std::string> fields;
 			std::vector<std::string> tags;
 			std::vector<std::string> see;
-			/// Solutions whose functions this one calls.
 			std::vector<std::string> needs;
-			/// What comes after the header.
 			std::string code;
-			/// Lines of the file before the code.
 			int headerLines = 0;
 			std::vector<std::string> problems;
 
@@ -86,8 +91,7 @@ namespace lms {
 
 		std::string readText(const fs::path &Path) {
 			std::ifstream In(Path, std::ios::binary);
-			if (!In)
-				throw std::runtime_error("cannot read " + Path.string());
+			if (!In) throw std::runtime_error("cannot read " + Path.string());
 			std::stringstream Buf;
 			Buf << In.rdbuf();
 			std::string Text = Buf.str();
@@ -97,8 +101,7 @@ namespace lms {
 
 		void writeText(const fs::path &Path, const std::string &Text) {
 			std::ofstream Out(Path, std::ios::binary);
-			if (!Out)
-				throw std::runtime_error("cannot write " + Path.string());
+			if (!Out) throw std::runtime_error("cannot write " + Path.string());
 			Out << Text;
 		}
 
@@ -114,7 +117,6 @@ namespace lms {
 			return S;
 		}
 
-		/// "a, b, c" -> {a, b, c}.
 		std::vector<std::string> parseList(const std::string &S) {
 			std::vector<std::string> Out;
 			std::stringstream In(S);
@@ -135,7 +137,6 @@ namespace lms {
 		// Loading
 		//===----------------------------------------------------------------------===//
 
-		/// Reads a solution: a Luau file that starts with a --[[ ]] header of `key: value` lines, where the example takes the lines below its key.
 		Solution loadSolution(const fs::path &File) {
 			Solution S;
 			S.file = File;
@@ -194,8 +195,6 @@ namespace lms {
 		//===----------------------------------------------------------------------===//
 
 		fs::path localSolutions() { return skillRoot() / "solutions"; }
-
-		/// Brings a sparse clone of the repository's solutions folder up to date and returns that folder.
 		fs::path syncSolutions(const std::string &Repo) {
 			return (syncRepoFolder(Repo, kRepoSolutions, "solutions-remote") / kRepoSolutions).make_preferred();
 		}
@@ -294,13 +293,10 @@ namespace lms {
 			if (const Solution *S = findSolution(All, Id))
 				return *S;
 			std::string Near;
-			for (const Solution &O : All)
-				if (O.id().find(Id) != std::string::npos || Id.find(O.id()) != std::string::npos)
-					Near += " " + O.id();
+			for (const Solution &O : All) if (O.id().find(Id) != std::string::npos || Id.find(O.id()) != std::string::npos) Near += " " + O.id();
 			throw std::runtime_error("no solution '" + Id + "'" + (Near.empty() ? "" : "; did you mean:" + Near));
 		}
 
-		/// The header as Markdown.
 		std::string docText(const Solution &S) {
 			std::string Out = "# " + S.get("title") + "\n\n" + S.get("summary") + "\n";
 			for (const auto &[Key, Label] : {std::pair("use", "Use it for"), {"avoid", "Avoid it for"}, {"cost", "Cost"}, {"notes", "Notes"}, {"see", "See"}})
@@ -309,14 +305,11 @@ namespace lms {
 			return Out + "\n```luau\n" + S.get("example") + "```\n";
 		}
 
-		/// A piece of a chunk put together from several files, to say where a line came from.
 		struct Piece {
 			fs::path file;
-			/// Lines of the chunk before it, and lines of its file before it.
 			int chunkLine, fileLine;
 		};
 
-		/// The code of \p S after the code of the solutions it needs, ready to paste.
 		std::string fullCode(const Solution &S, const std::vector<Solution> &All, std::vector<Piece> *Pieces = nullptr) {
 			std::string Out;
 			std::vector<const Solution *> Order;
@@ -334,14 +327,12 @@ namespace lms {
 		}
 
 		std::string getText(const Solution &S, const std::vector<Solution> &All, const std::string &Part) {
-			if (Part == "code")
-				return fullCode(S, All);
+			if (Part == "code") return fullCode(S, All);
 			std::string Out = docText(S);
-			if (Part == "doc")
-				return Out;
+			if (Part == "doc") return Out;
 			return Out + "\nThe functions, to copy into the script that calls them (with `--!optimize 2` at its top Luau inlines the small ones):\n\n```luau\n" + fullCode(S, All) + "```\n";
 		}
-
+		
 		int runGet(const Arguments &A, const fs::path &Root) {
 			if (A.words.size() != 1)
 				throw std::runtime_error("get needs one solution id (see lms solutions list)");
@@ -363,12 +354,10 @@ namespace lms {
 				"Generated by `lms solutions index` from the header of each solution. Do not edit by hand.\n\n"
 				"| Solution | What it does | Tags |\n| :-- | :-- | :-- |";
 			for (const Solution &S : All)
-				Out += "\n| [" + S.id() + "](" + S.file.filename().string() + ") | " + S.get("summary") +
-					" | " + join(S.tags, ", ") + " |";
+				Out += "\n| [" + S.id() + "](" + S.file.filename().string() + ") | " + S.get("summary") + " | " + join(S.tags, ", ") + " |";
 			return Out;
 		}
 
-		/// Problems with one solution, without running anything.
 		std::vector<std::string> validate(const Solution &S, const std::set<std::string> &References, const std::vector<Solution> &All) {
 			std::vector<std::string> P = S.problems;
 			if (!P.empty())
@@ -387,15 +376,13 @@ namespace lms {
 			return P;
 		}
 
-		/// Compiles a chunk and, with \p Execute, runs it with the Roblox mock; returns an error or "". Line numbers in the error are those of the files the chunk came from.
 		std::string runChunk(const std::string &Text, const std::vector<Piece> &Pieces, bool Execute) {
 			const std::string Name = "solution";
 			try {
 				RuntimeOptions Options;
 				Runtime R(Options, embeddedMock());
 				R.load(Text, Name);
-				if (Execute)
-					R.execute();
+				if (Execute) R.execute();
 				return "";
 			} catch (const std::exception &E) {
 				std::string Error = E.what();
@@ -406,14 +393,12 @@ namespace lms {
 					for (const Piece &P : Pieces)
 						if (Line > P.chunkLine)
 							From = &P;
-					if (From)
-						Error.replace(At, size_t(End - Error.c_str()) - At, From->file.filename().string() + ":" + std::to_string(Line - From->chunkLine + From->fileLine));
+					if (From) Error.replace(At, size_t(End - Error.c_str()) - At, From->file.filename().string() + ":" + std::to_string(Line - From->chunkLine + From->fileLine));
 				}
 				return Error;
 			}
 		}
-
-		/// Compiles the example of a solution after its code, then runs the test the same way: a test calls the functions as a script that pasted them would.
+		
 		std::vector<std::string> test(const Solution &S, const std::vector<Solution> &All, const fs::path &File) {
 			std::vector<std::string> P;
 			std::vector<Piece> Pieces;
@@ -436,8 +421,7 @@ namespace lms {
 			std::set<std::string> References;
 			fs::path RefDir = Root.parent_path() / "references";
 			if (fs::is_directory(RefDir))
-				for (const fs::directory_entry &E : fs::directory_iterator(RefDir))
-					References.insert(E.path().filename().string());
+				for (const fs::directory_entry &E : fs::directory_iterator(RefDir)) References.insert(E.path().filename().string());
 
 			int Failed = 0;
 			fs::path Tests = Root.parent_path() / "tools" / "lms" / "tests";
@@ -500,31 +484,21 @@ namespace lms {
 						throw std::runtime_error("missing value for " + S);
 					return Argv[++I];
 				};
-				if (S == "--code")
-					A.code = true;
-				else if (S == "--doc")
-					A.doc = true;
-				else if (S == "--json")
-					A.json = true;
-				else if (S == "--sync")
-					A.sync = true;
-				else if (S == "--tag")
-					A.tag = Value();
-				else if (S == "--repo")
-					A.repo = Value();
-				else if (S == "--dir")
-					A.dir = Value();
-				else if (!S.empty() && S[0] == '-')
-					throw std::runtime_error("unknown option " + S);
-				else
-					A.words.push_back(S);
+				if (S == "--code") A.code = true;
+				else if (S == "--doc") A.doc = true;
+				else if (S == "--json") A.json = true;
+				else if (S == "--sync") A.sync = true;
+				else if (S == "--tag") A.tag = Value();
+				else if (S == "--repo") A.repo = Value();
+				else if (S == "--dir") A.dir = Value();
+				else if (!S.empty() && S[0] == '-') throw std::runtime_error("unknown option " + S);
+				else A.words.push_back(S);
 			}
-			if (A.code && A.doc)
-				throw std::runtime_error("--code and --doc exclude each other; leave both out for the whole solution");
+			if (A.code && A.doc) throw std::runtime_error("--code and --doc exclude each other; leave both out for the whole solution");
 			return A;
 		}
 	} // namespace
-
+	
 	std::vector<SolutionEntry> findSolutions(const std::vector<std::string> &Words) {
 		std::vector<Solution> All = loadAll(localSolutions());
 		std::vector<std::pair<int, const Solution *>> Found;
@@ -558,15 +532,13 @@ namespace lms {
 		}
 		fs::path Local = A.dir.empty() ? fs::path() : A.dir;
 		auto LocalRoot = [&]() { return Local.empty() ? (Local = localSolutions()) : Local; };
-
+		
 		if (A.command == "check") {
-			if (A.sync)
-				throw std::runtime_error("check runs the tests of this copy; it takes no --sync");
+			if (A.sync) throw std::runtime_error("check runs the tests of this copy; it takes no --sync");
 			return runCheck(A, LocalRoot());
 		}
 		if (A.command == "index") {
-			if (A.sync)
-				throw std::runtime_error("index writes the local folder; it takes no --sync");
+			if (A.sync) throw std::runtime_error("index writes the local folder; it takes no --sync");
 			return runIndex(LocalRoot());
 		}
 		if (A.command == "get")

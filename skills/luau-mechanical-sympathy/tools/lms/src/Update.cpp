@@ -1,11 +1,15 @@
-//===--- Update.cpp - Bringing this copy of the skill up to date -*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Update.h"
 
 #include "Json.h"
 #include "Remote.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <algorithm>
 #include <cstdio>
@@ -19,6 +23,10 @@
 #include <string>
 #include <system_error>
 #include <vector>
+
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
 
 namespace fs = std::filesystem;
 namespace lms {
@@ -43,7 +51,6 @@ namespace lms {
 			std::string repo = kDefaultRepo;
 		};
 
-		/// What a copy of the skill was built and calibrated with, read from its files.
 		struct Versions {
 			std::string lms;
 			std::string luau;
@@ -70,7 +77,6 @@ namespace lms {
 			return Buf.str();
 		}
 
-		/// Text without carriage returns: a checkout on Windows may differ from GitHub only in line endings.
 		std::string normalized(const fs::path &Path) {
 			std::string Text = readText(Path);
 			Text.erase(std::remove(Text.begin(), Text.end(), '\r'), Text.end());
@@ -109,7 +115,6 @@ namespace lms {
 			return V;
 		}
 
-		/// Whether the repository ignores \p Path (relative to its root): build output, the Luau checkout, caches.
 		bool ignored(const fs::path &Clone, const std::string &Path) {
 		#if defined(_WIN32)
 			const char *Quiet = " >nul 2>&1";
@@ -119,7 +124,6 @@ namespace lms {
 			return shell("git -C " + quoted(Clone) + " check-ignore --no-index -q \"" + Path + "\"" + Quiet) == 0;
 		}
 
-		/// Files to copy from \p Remote, and files of \p Local the repository no longer has and does not ignore.
 		Changes compare(const fs::path &Clone, const fs::path &Remote, const fs::path &Local) {
 			Changes C;
 			for (const fs::directory_entry &E : fs::recursive_directory_iterator(Remote)) {
@@ -195,8 +199,6 @@ namespace lms {
 					fs::remove(Dir, Ec);
 			}
 		}
-
-		/// The bash that runs build.sh. On Windows a bare `bash` may be WSL's, which cannot run it.
 		std::string bashPath() {
 			if (const char *Env = std::getenv("LMS_BASH"))
 				return Env;
@@ -208,7 +210,6 @@ namespace lms {
 			return "bash";
 		}
 
-		/// Runs build.sh. The running executable is moved aside first: Windows cannot overwrite it, and the link then always produces a fresh one. It comes back if the build fails.
 		void rebuild(const fs::path &Local, bool NewLuau) {
 			fs::path Exe = executablePath();
 			fs::path Old = Exe;

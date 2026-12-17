@@ -98,6 +98,7 @@ def searching(s):
 	assert "fails" in [r["reason"] for r in found["rejected"]][1]
 	found = search(s, "local s = 0\nfor i = 1, 60 do\n\ts += string.len(string.rep(\"a\", i))\nend", alternatives=[{"find": "string.len(string.rep(\"a\", i))", "options": ["i"]}])
 	assert "s += i" in found["code"] and found["changes"][0]["rule"] == "yours"
+	assert found["changes"][0]["level"] == "unproven" and "only this workload" in found["changes"][0]["assumptions"][0], found["changes"]
 	# A module and its workload: the workload is not rewritten, and what it keeps is compared.
 	module = "local M = {}\nfunction M.sum(t)\n\tlocal s = 0\n\tfor i = 1, #t do\n\t\ts += t[i]\n\tend\n\treturn s\nend\nreturn M"
 	found = search(s, module, run="local t = table.create(50, 2)\nlocal total = 0\nfor i = 1, #t do total += module.sum(t) end")

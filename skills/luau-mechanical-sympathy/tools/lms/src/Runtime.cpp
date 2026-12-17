@@ -1,5 +1,5 @@
-//===--- Runtime.cpp - Luau VM host and execution tracer --------*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Runtime.h"
@@ -22,6 +22,10 @@
 #include "ltable.h"
 #include "ltm.h"
 
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
+
 #include <algorithm>
 #include <chrono>
 #include <cctype>
@@ -37,14 +41,14 @@
 #include <stdexcept>
 #include <utility>
 
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
+
 namespace lms {
 	namespace {
-		constexpr const char *kEventNames[kEventCount] = {"index_table", "index_fn",   "key_miss",  "vector_prop",
-			"len_string",  "api_get",    "api_set",   "api_call",
-			"api_arith",   "mock_call",  "cframe_get", "api_arith_v"};
-
-		constexpr const char *kStringWorkNames[kStringWorkCount] = {"piece", "byte", "block", "number", "fraction", "format",
-			"format_number", "format_integer", "format_float", "join", "join_number", "copy"};
+		constexpr const char *kEventNames[kEventCount] = {"index_table", "index_fn",   "key_miss",  "vector_prop", "len_string",  "api_get",    "api_set",   "api_call", "api_arith",   "mock_call",  "cframe_get", "api_arith_v"};
+		constexpr const char *kStringWorkNames[kStringWorkCount] = {"piece", "byte", "block", "number", "fraction", "format", "format_number", "format_integer", "format_float", "join", "join_number", "copy"};
 
 		constexpr const char *kMockChunk = "=lms_roblox";
 		constexpr int kHistoryBits = 14;
@@ -63,23 +67,19 @@ namespace lms {
 			double maxSeconds = 0.0;
 			std::chrono::steady_clock::time_point deadline;
 			uint64_t steps = 0;
-			/// Bytes in use at which the next collection runs.
 			size_t collectAt = 0;
 			bool expired = false;
 
-			/// The main chunk, its locals in the order in which their lives end, the first of them that is still alive, and the table that receives them, for a captured run.
 			const Proto *mainProto = nullptr;
 			const std::vector<int> *topOrder = nullptr;
 			size_t nextToEnd = 0;
 			int localsRef = -1;
 
-			// Since Luau 0.744 a table's array part grows into a new block and the old one is freed, where it used to be realloc'd. The cost model was fitted on realloc growth (new size minus old size), so a store that grew the array gets the old array's bytes back.
 			Site *growthSite = nullptr;
 			LuaTable *growthTable = nullptr;
 			int growthOldSize = 0;
 			double growthGross = 0;
 
-			// The string a string.format or table.concat call returns is hashed into the site of the call, at the step after it.
 			Site *resultSite = nullptr;
 			int resultRegister = 0;
 			CallInfo *resultCall = nullptr;
@@ -96,8 +96,7 @@ namespace lms {
 
 			Site &site(const Proto *P, int Pc) {
 				auto It = sites.find(P);
-				if (It == sites.end())
-					It = sites.emplace(P, SiteTable(size_t(P->sizecode))).first;
+				if (It == sites.end()) It = sites.emplace(P, SiteTable(size_t(P->sizecode))).first;
 				return It->second[size_t(Pc)];
 			}
 		};
@@ -105,15 +104,12 @@ namespace lms {
 		Tracer *tracerOf(lua_State *L) { return static_cast<Tracer *>(lua_callbacks(L)->userdata); }
 
 		bool isMockProto(const Proto *P) { return P && P->source && std::strcmp(getstr(P->source), kMockChunk) == 0; }
-
 		bool tracksBranch(int Op) {
 			switch (Op) {
 			case LOP_FORNPREP:
 			case LOP_FORGPREP_INEXT:
-			case LOP_FORGPREP_NEXT:
-				return true;
-			default:
-				return isConditional(LuauOpcode(Op));
+			case LOP_FORGPREP_NEXT: return true;
+			default: return isConditional(LuauOpcode(Op));
 			}
 		}
 
@@ -124,7 +120,6 @@ namespace lms {
 				--Counter;
 		}
 
-		/// Tournament predictor (gshare + bimodal + chooser), close to a desktop core's direction predictor.
 		void resolveBranch(Tracer &T, bool Taken) {
 			Site &S = T.site(T.branchProto, T.branchPc);
 			if (Taken)
@@ -199,17 +194,14 @@ namespace lms {
 				const TValue *Type = Meta ? luaH_getstr(Meta, luaS_new(L, "__type")) : nullptr;
 				if (Type && ttisstring(Type) && std::strcmp(svalue(Type), "CFrame") == 0 && !IsSet)
 					bump(S, Event::CFrameGet);
-				else
-					bump(S, Op == LOP_NAMECALL ? Event::ApiCall : IsSet ? Event::ApiSet : Event::ApiGet);
+				else bump(S, Op == LOP_NAMECALL ? Event::ApiCall : IsSet ? Event::ApiSet : Event::ApiGet);
 				return;
 			}
 			if (ttisvector(Object)) {
-				if (Op == LOP_NAMECALL || !isVectorComponent(KeyString))
-					bump(S, Event::VectorMember);
+				if (Op == LOP_NAMECALL || !isVectorComponent(KeyString)) bump(S, Event::VectorMember);
 				return;
 			}
-			if (ttisstring(Object))
-				return;
+			if (ttisstring(Object)) return;
 			if (!ttistable(Object)) {
 				S.slowPath += 1;
 				return;
@@ -224,26 +216,24 @@ namespace lms {
 			} else if ((Op == LOP_GETTABLEN || Op == LOP_SETTABLEN) && C + 1 > H->sizearray) {
 				S.hashNumericKeys += 1;
 			}
-			if (!Key || ttisnil(Key))
-				return;
+			
+			if (!Key || ttisnil(Key)) return;
 
 			for (int Depth = 0; Depth < 16; ++Depth) {
-				if (!ttisnil(luaH_get(H, Key)))
-					return;
+				if (!ttisnil(luaH_get(H, Key))) return;
+				
 				LuaTable *Meta = H->metatable;
-				const TValue *Handler =
-					Meta ? luaH_getstr(Meta, L->global->tmname[IsSet ? TM_NEWINDEX : TM_INDEX]) : nullptr;
+				
+				const TValue *Handler = Meta ? luaH_getstr(Meta, L->global->tmname[IsSet ? TM_NEWINDEX : TM_INDEX]) : nullptr;
 				if (!Handler || ttisnil(Handler)) {
-					if (!IsSet && Depth == 0)
-						bump(S, Event::KeyMiss);
+					if (!IsSet && Depth == 0) bump(S, Event::KeyMiss);
 					return;
 				}
 				if (ttisfunction(Handler)) {
 					bump(S, Event::IndexFunction);
 					return;
 				}
-				if (!ttistable(Handler))
-					return;
+				if (!ttistable(Handler)) return;
 				bump(S, Event::IndexTable);
 				H = hvalue(Handler);
 			}
@@ -251,23 +241,19 @@ namespace lms {
 
 		void add(Site &S, StringWork W, double N = 1) { S.strings[size_t(W)] += N; }
 
-		/// The bytes luaS_hash reads for a string of \p Length bytes.
 		void addHash(Site &S, size_t Length) {
 			size_t Blocks = Length >= 32 ? (Length - 32) / 12 + 1 : 0;
 			add(S, StringWork::Block, double(Blocks));
 			add(S, StringWork::Byte, double(Length - Blocks * 12));
 		}
 
-		/// Counts the conversion of number \p V and returns its length as a string.
 		size_t addNumber(Site &S, const TValue *V, StringWork Kind) {
 			char Buffer[LUAI_MAXNUM2STR];
 			add(S, Kind);
-			if (nvalue(V) != std::floor(nvalue(V)))
-				add(S, StringWork::Fraction);
+			if (nvalue(V) != std::floor(nvalue(V))) add(S, StringWork::Fraction);
 			return size_t(luai_num2str(Buffer, nvalue(V)) - Buffer);
 		}
 
-		/// What luaV_concat is about to do with the registers [First, Last]. A piece that is neither a string nor a number goes to a __concat metamethod and is left out.
 		void measureConcat(Site &S, const TValue *First, const TValue *Last) {
 			size_t Length = 0;
 			for (const TValue *V = First; V <= Last; ++V) {
@@ -277,40 +263,32 @@ namespace lms {
 					size_t Digits = addNumber(S, V, StringWork::Number);
 					addHash(S, Digits);
 					Length += Digits;
-				} else {
-					continue;
-				}
+				} else { continue; }
 				add(S, StringWork::Piece);
 			}
 			addHash(S, Length);
 		}
 
-		/// What string.format is about to do with its arguments [First, Last). The result is hashed after the call.
 		void measureFormat(Site &S, const TValue *First, const TValue *Last) {
 			add(S, StringWork::Format);
 			const char *At = svalue(First), *End = At + tsvalue(First)->len;
 			const TValue *Argument = First + 1;
 			for (; At < End; ++At) {
-				if (*At != '%')
-					continue;
-				if (++At < End && *At == '%')
-					continue;
+				if (*At != '%') continue;
+				if (++At < End && *At == '%') continue;
 				bool Plain = At < End && (*At == '*' || *At == 's');
 				while (At < End && !std::isalpha(static_cast<unsigned char>(*At)) && *At != '*')
 					++At;
-				if (Argument >= Last)
-					return;
+				if (Argument >= Last) return;
 				if (!Plain)
 					add(S, At < End && std::strchr("eEfgG", *At) ? StringWork::FormatFloat : StringWork::FormatInteger);
 				else if (ttisnumber(Argument))
 					addNumber(S, Argument, StringWork::FormatNumber);
-				else
-					add(S, StringWork::Copy);
+				else add(S, StringWork::Copy);
 				++Argument;
 			}
 		}
 
-		/// What table.concat is about to do with its arguments [First, Last). The result is hashed after the call.
 		void measureJoin(Site &S, const TValue *First, const TValue *Last) {
 			LuaTable *T = hvalue(First);
 			auto Integer = [&](int K, int Default) { return First + K < Last && ttisnumber(First + K) ? int(nvalue(First + K)) : Default; };
@@ -320,8 +298,7 @@ namespace lms {
 			for (int K = From; K <= To; ++K) {
 				const TValue *V = luaH_getnum(T, K);
 				add(S, StringWork::Copy, Separated && K < To ? 2 : 1);
-				if (ttisnumber(V))
-					addHash(S, addNumber(S, V, StringWork::JoinNumber));
+				if (ttisnumber(V)) addHash(S, addNumber(S, V, StringWork::JoinNumber));
 			}
 		}
 
@@ -330,43 +307,34 @@ namespace lms {
 		//===----------------------------------------------------------------------===//
 
 		void settleGrowth(Tracer &T) {
-			if (!T.growthSite)
-				return;
+			if (!T.growthSite) return;
 			if (T.growthOldSize > 0 && T.growthTable->sizearray > T.growthOldSize)
 				T.growthSite->allocBytes -= std::min(double(T.growthOldSize) * sizeof(TValue), T.growthGross);
 			T.growthSite = nullptr;
 		}
 
-		// The table a store instruction may grow: the target of a table store, or the first argument of a builtin or C function (table.insert).
 		const TValue *storeTarget(int Op, StkId Base, int A, int B) {
 			switch (Op) {
 			case LOP_SETTABLE:
 			case LOP_SETTABLEN:
-			case LOP_SETTABLEKS:
-				return Base + B;
-			case LOP_SETLIST:
-				return Base + A;
+			case LOP_SETTABLEKS: return Base + B;
+			case LOP_SETLIST: return Base + A;
 			case LOP_FASTCALL1:
 			case LOP_FASTCALL2:
 			case LOP_FASTCALL2K:
-			case LOP_FASTCALL3:
-				return Base + B;
+			case LOP_FASTCALL3: return Base + B;
 			case LOP_CALL:
-			case LOP_CALLFB:
-				return ttisfunction(Base + A) && clvalue(Base + A)->isC ? Base + A + 1 : nullptr;
-			default:
-				return nullptr;
+			case LOP_CALLFB: return ttisfunction(Base + A) && clvalue(Base + A)->isC ? Base + A + 1 : nullptr;
+			default: return nullptr;
 			}
 		}
 
-		/// Collects everything and schedules the next time for twice what is left, as the incremental collector does. Luau paces its own by the clock, and a string that is collected has to be made again, so equal runs would cost different amounts.
 		void collect(lua_State *L, Tracer &T) {
 			lua_gc(L, LUA_GCCOLLECT, 0);
 			lua_gc(L, LUA_GCSTOP, 0);
 			T.collectAt = std::max<size_t>(2 * L->global->totalbytes, 1 << 20);
 		}
 
-		/// Copies the locals of the main chunk whose lives have ended when it gets to \p Pc to the table at T.localsRef, before anything else uses their registers.
 		void keepLocals(lua_State *L, Tracer &T, const Proto *P, int Pc) {
 			const Proto *Current = std::exchange(T.currentProto, nullptr);
 			lua_getref(L, T.localsRef);
@@ -387,7 +355,6 @@ namespace lms {
 
 		void onStep(lua_State *L, lua_Debug *) {
 			Tracer &T = *tracerOf(L);
-			// Past the deadline every step fails, so that a pcall in the code cannot swallow the error and go on.
 			if (T.maxSeconds > 0 && (T.expired || ((++T.steps & 4095) == 0 && std::chrono::steady_clock::now() > T.deadline))) {
 				T.expired = true;
 				luaL_error(L, "stopped after %g s: run fewer iterations", T.maxSeconds);
@@ -400,20 +367,17 @@ namespace lms {
 				if (const TValue *Result = L->base + T.resultRegister; Ci == T.resultCall && ttisstring(Result))
 					addHash(*Built, tsvalue(Result)->len);
 			Proto *P = Ci->p;
-			if (!P || !Ci->savedpc)
-				return;
+			if (!P || !Ci->savedpc) return;
 			int Pc = int(Ci->savedpc - P->code) - 1;
-			if (Pc < 0 || Pc >= P->sizecode)
-				return;
+			if (Pc < 0 || Pc >= P->sizecode) return;
 			if (isMockProto(P)) {
 				T.inMock = true;
 				return;
 			}
 			T.inMock = false;
 
-			if (T.branchProto && T.branchCall == Ci && T.branchProto == P)
-				resolveBranch(T, Pc != T.branchPc + T.branchLength);
-
+			if (T.branchProto && T.branchCall == Ci && T.branchProto == P) resolveBranch(T, Pc != T.branchPc + T.branchLength);
+			
 			Instruction Insn = P->code[Pc];
 			int Op = LUAU_INSN_OP(Insn);
 			if (P == T.mainProto && T.nextToEnd < T.topOrder->size() && (Op == LOP_RETURN || P->locvars[(*T.topOrder)[T.nextToEnd]].endpc <= Pc))
@@ -424,15 +388,19 @@ namespace lms {
 			T.currentPc = Pc;
 
 			StkId Base = L->base;
+			
 			int A = LUAU_INSN_A(Insn);
+			
 			if (const TValue *Target = storeTarget(Op, Base, A, LUAU_INSN_B(Insn)); Target && ttistable(Target)) {
 				T.growthSite = &S;
 				T.growthTable = hvalue(Target);
 				T.growthOldSize = hvalue(Target)->sizearray;
 				T.growthGross = 0;
 			}
+			
 			int B = LUAU_INSN_B(Insn);
 			int C = LUAU_INSN_C(Insn);
+			
 			switch (Op) {
 			case LOP_ADD:
 			case LOP_SUB:
@@ -445,8 +413,7 @@ namespace lms {
 				checkNumber(S, Base + C);
 				if (ttisuserdata(Base + B) && ttisuserdata(Base + C))
 					bump(S, Event::ApiArith);
-				else if (ttisuserdata(Base + B) || ttisuserdata(Base + C))
-					bump(S, Event::ApiArithVector);
+				else if (ttisuserdata(Base + B) || ttisuserdata(Base + C)) bump(S, Event::ApiArithVector);
 				break;
 			case LOP_ADDK:
 			case LOP_SUBK:
@@ -534,7 +501,6 @@ namespace lms {
 		int capturedPrint(lua_State *L) {
 			auto *R = static_cast<Runtime *>(lua_tolightuserdata(L, lua_upvalueindex(1)));
 			std::vector<Leaf> Values;
-			// luaL_tolstring leaves each text on the stack.
 			for (int I = 1, Arguments = lua_gettop(L); I <= Arguments; ++I) {
 				luaL_checkstack(L, 2, "print");
 				Leaf Value;
@@ -550,7 +516,6 @@ namespace lms {
 			return 0;
 		}
 
-		/// A clock that moves 0.1 ms per reading, so that a captured run does not depend on the computer.
 		int steadyClock(lua_State *L) {
 			double Now = lua_tonumber(L, lua_upvalueindex(1)) + 1e-4;
 			lua_pushnumber(L, Now);
@@ -560,7 +525,6 @@ namespace lms {
 		}
 
 		constexpr const char *kModulesKey = "lms_modules";
-		/// Module chunks stay referenced so their protos outlive the run (reports read them).
 		constexpr const char *kChunksKey = "lms_module_chunks";
 
 		int luaRequire(lua_State *L) {
@@ -569,7 +533,6 @@ namespace lms {
 			return R->requireModule(L, Spec);
 		}
 
-		/// The file a require spec names, relative to the file of the calling chunk.
 		std::filesystem::path resolveModule(lua_State *Caller, const std::string &Spec) {
 			namespace fs = std::filesystem;
 			fs::path Base;
@@ -596,7 +559,6 @@ namespace lms {
 		Luau::CompileOptions compileOptions(const RuntimeOptions &Options) {
 			Luau::CompileOptions Co;
 			Co.optimizationLevel = Options.optimizationLevel;
-			// Level 2 only adds the names of the locals.
 			Co.debugLevel = Options.capture ? 2 : 1;
 			if (Options.roblox) {
 				Co.vectorLib = "Vector3";
@@ -703,7 +665,6 @@ namespace lms {
 		Luau::Allocator Memory;
 		Luau::AstNameTable Names(Memory);
 		Luau::ParseResult Parsed = Luau::Parser::parse(Source.data(), Source.size(), Names, Memory);
-		// The names each line declares at the top, and in blocks and functions: an inlined function brings its locals along.
 		std::set<std::pair<int, std::string>> Declared, Inner;
 		TopLocals.clear();
 		Folded.clear();
@@ -735,8 +696,7 @@ namespace lms {
 					Out.insert(Key);
 			}
 			bool visit(Luau::AstStatLocal *N) override {
-				for (Luau::AstLocal *L : N->vars)
-					add(L);
+				for (Luau::AstLocal *L : N->vars) add(L);
 				return true;
 			}
 			bool visit(Luau::AstStatFor *N) override {
@@ -744,18 +704,15 @@ namespace lms {
 				return true;
 			}
 			bool visit(Luau::AstStatForIn *N) override {
-				for (Luau::AstLocal *L : N->vars)
-					add(L);
+				for (Luau::AstLocal *L : N->vars) add(L);
 				return true;
 			}
 			bool visit(Luau::AstExprFunction *N) override {
-				for (Luau::AstLocal *L : N->args)
-					add(L);
+				for (Luau::AstLocal *L : N->args) add(L);
 				return true;
 			}
 		} Visitor(Inner, Declared);
 		Parsed.root->visit(&Visitor);
-		// The line of a value that an inlined function computes is a line of that function, so a name is matched by its line only when it is declared twice.
 		std::set<std::string> Twice, Found;
 		for (const auto &[Line, Name] : Inner)
 			Twice.insert(Name);
@@ -804,7 +761,6 @@ namespace lms {
 	}
 
 	namespace {
-		/// Walks the values at the top of a stack into a list of leaves.
 		struct Walker {
 			lua_State *L;
 			std::vector<Leaf> &out;
@@ -819,7 +775,6 @@ namespace lms {
 				out.push_back({Path, Buffer, N, true});
 			}
 
-			/// Visits the value at the top of the stack and leaves the stack as it was.
 			void visit(const std::string &Path, int Depth) {
 				if (full() || Depth > 60)
 					return;
@@ -865,7 +820,6 @@ namespace lms {
 				}
 			}
 
-			/// Whether the object at the top is new; one that was already visited is named by its first path.
 			bool first(const std::string &Path) {
 				auto [It, IsNew] = seen.emplace(lua_topointer(L, -1), Path);
 				if (!IsNew)
@@ -874,15 +828,13 @@ namespace lms {
 			}
 
 			void visitTable(const std::string &Path, int Depth) {
-				if (!first(Path))
-					return;
+				if (!first(Path)) return;
 				int Array = lua_objlen(L, -1);
 				for (int I = 1; I <= Array && !full(); ++I) {
 					lua_rawgeti(L, -1, I);
 					visit(Path + "[" + std::to_string(I) + "]", Depth + 1);
 					lua_pop(L, 1);
 				}
-				// The rest in the order of the keys' text. A key that is an object has no text of its own: those are counted.
 				std::map<std::string, int> Order;
 				int Objects = 0;
 				lua_newtable(L);
@@ -952,21 +904,23 @@ namespace lms {
 			Walk("result", "result " + std::to_string(I));
 			lua_pop(L, 1);
 		}
-		if (LocalsRef < 0)
-			return Out;
+		
+		if (LocalsRef < 0) return Out;
+		
 		lua_getref(L, LocalsRef);
 		lua_pushnil(L);
+		
 		while (lua_next(L, -2)) {
 			std::string Name = lua_tostring(L, -2);
-			// A function has no state to compare.
 			if (lua_isfunction(L, -1))
 				Out[Name].push_back({Name, "function", 0, false, true});
 			else
 				Walk(Name, Name);
 			lua_pop(L, 1);
 		}
+		
 		lua_pop(L, 1);
-		// A local without a register: the compiler folded it, or the run returned before it.
+		
 		std::set<std::string> Missing;
 		for (const std::string &Name : TopLocals)
 			if (!Out.count(Name))
@@ -982,42 +936,50 @@ namespace lms {
 				Value.isFixed = true;
 			lua_settop(L, 0);
 		}
+		
 		lua_rawcheckstack(Thread, 1);
 		lua_pushvalue(Thread, LUA_GLOBALSINDEX);
 		lua_xmove(Thread, L, 1);
 		lua_pushnil(L);
+		
 		while (lua_next(L, -2)) {
 			if (std::string Name = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : ""; !Name.empty() && !lua_isfunction(L, -1) && !Out.count(Name))
 				Walk(Name, Name);
 			lua_pop(L, 1);
 		}
+		
 		lua_pop(L, 1);
+		
 		return Out;
 	}
 
 	void Runtime::execute() {
 		int Status = lua_resume(Thread, nullptr, 0);
-		if (Status != LUA_OK && Status != LUA_YIELD)
-			throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
+		if (Status != LUA_OK && Status != LUA_YIELD) throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
 	}
 
 	double Runtime::benchmark(int Arg, int Trials) {
 		if (BenchRef < 0) {
 			execute();
-			if (!lua_isfunction(Thread, -1))
-				throw std::runtime_error("the chunk must return the function to time");
+			
+			if (!lua_isfunction(Thread, -1)) throw std::runtime_error("the chunk must return the function to time");
+			
 			BenchRef = lua_ref(Thread, -1);
 			lua_settop(Thread, 0);
 		}
+		
 		double Best = 1e300;
+		
 		for (int T = 0; T < Trials; ++T) {
 			lua_getref(Thread, BenchRef);
 			lua_pushinteger(Thread, Arg);
+			
 			auto Start = std::chrono::steady_clock::now();
 			int Status = lua_pcall(Thread, 1, 0, 0);
 			double Seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - Start).count();
-			if (Status != LUA_OK)
-				throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
+			
+			if (Status != LUA_OK) throw std::runtime_error(lua_isstring(Thread, -1) ? lua_tostring(Thread, -1) : "runtime error");
+			
 			Best = std::min(Best, Seconds);
 		}
 		return Best;
@@ -1025,14 +987,16 @@ namespace lms {
 
 	int Runtime::requireModule(lua_State *Caller, const std::string &Spec) {
 		std::filesystem::path File = resolveModule(Caller, Spec);
-		if (File.empty())
-			luaL_error(Caller, "require: no module file for '%s' next to the calling file", Spec.c_str());
+		
+		if (File.empty()) luaL_error(Caller, "require: no module file for '%s' next to the calling file", Spec.c_str());
+		
 		std::string Key = File.string();
 
 		lua_getfield(Caller, LUA_REGISTRYINDEX, kModulesKey);
 		lua_getfield(Caller, -1, Key.c_str());
-		if (!lua_isnil(Caller, -1))
-			return 1;
+		
+		if (!lua_isnil(Caller, -1)) return 1;
+		
 		lua_pop(Caller, 1);
 
 		std::ifstream In(File, std::ios::binary);
@@ -1040,16 +1004,16 @@ namespace lms {
 		Buf << In.rdbuf();
 		std::string Source = Buf.str();
 		std::string Bytecode = Luau::compile(Source, compileOptions(Options));
-		if (luau_load(Caller, ("=" + Key).c_str(), Bytecode.data(), Bytecode.size(), 0) != 0)
-			lua_error(Caller);
+		
+		if (luau_load(Caller, ("=" + Key).c_str(), Bytecode.data(), Bytecode.size(), 0) != 0) lua_error(Caller);
 
 		int Offset = int(Modules.size() + 1) * kModuleLineStride;
 		std::vector<Function> Loaded;
 		collectFunctions(clvalue(Caller->top - 1)->l.p, Loaded);
+		
 		for (Function &F : Loaded) {
 			F.lineDefined += Offset;
-			for (Instr &I : F.code)
-				I.line += Offset;
+			for (Instr &I : F.code) I.line += Offset;
 			Functions.push_back(std::move(F));
 		}
 		Modules.push_back(LoadedModule{Key, File.filename().string(), splitSource(Source)});
@@ -1059,25 +1023,24 @@ namespace lms {
 		lua_rawseti(Caller, -2, int(Modules.size()));
 		lua_pop(Caller, 1);
 		lua_call(Caller, 0, 1);
+		
 		if (lua_isnil(Caller, -1)) {
 			lua_pop(Caller, 1);
 			lua_pushboolean(Caller, 1);
 		}
+		
 		lua_pushvalue(Caller, -1);
 		lua_setfield(Caller, -3, Key.c_str());
+		
 		return 1;
 	}
-
+	
 	std::string compilerRemarks(std::string_view Source, const RuntimeOptions &Options) {
 		Luau::BytecodeBuilder Builder;
 		std::string Text(Source);
 		Builder.setDumpFlags(Luau::BytecodeBuilder::Dump_Source | Luau::BytecodeBuilder::Dump_Remarks);
 		Builder.setDumpSource(Text);
-		try {
-			Luau::compileOrThrow(Builder, Text, compileOptions(Options));
-		} catch (const std::exception &E) {
-			throw std::runtime_error(std::string("compile error: ") + E.what());
-		}
+		try { Luau::compileOrThrow(Builder, Text, compileOptions(Options)); } catch (const std::exception &E) { throw std::runtime_error(std::string("compile error: ") + E.what()); }
 		return Builder.dumpSourceRemarks();
 	}
 } // namespace lms

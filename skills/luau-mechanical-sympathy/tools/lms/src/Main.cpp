@@ -1,5 +1,5 @@
-//===--- Main.cpp - lms command line ----------------------------*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Embedded.h"
@@ -12,10 +12,15 @@
 #include "Runtime.h"
 #include "Score.h"
 #include "Solutions.h"
+#include "StaticCommand.h"
 #include "StockfishCommand.h"
 #include "Update.h"
 #include "Anchors.h"
 #include "Verdict.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <cstdio>
 #include <cstdlib>
@@ -26,6 +31,10 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
 
 using namespace lms;
 
@@ -40,6 +49,7 @@ namespace {
     trace FILE       per-instruction execution facts (JSON)
     bytecode FILE    bytecode per source line with execution counts
     remarks FILE     source with the compiler's remarks: what was inlined, unrolled, made a builtin
+    static PATH      find slow patterns and leaks in a file or folder, without running it (lms static help)
     stockfish FILE   search for a faster version of the file (lms stockfish help)
     try              compare alternatives in one go, expressions or parts of a file (lms stockfish help)
     solutions        the skill's catalog of solutions: list, get ID, check (lms solutions help)
@@ -82,8 +92,7 @@ namespace {
 
 	std::string readFile(const std::string &Path) {
 		std::ifstream In(Path, std::ios::binary);
-		if (!In)
-			throw std::runtime_error("cannot read " + Path);
+		if (!In) throw std::runtime_error("cannot read " + Path);
 		std::stringstream Buf;
 		Buf << In.rdbuf();
 		return Buf.str();
@@ -92,21 +101,20 @@ namespace {
 	std::vector<std::string> splitLines(const std::string &Text) {
 		std::vector<std::string> Lines;
 		std::stringstream In(Text);
-		for (std::string Line; std::getline(In, Line);)
-			Lines.push_back(Line);
+		for (std::string Line; std::getline(In, Line);) Lines.push_back(Line);
 		return Lines;
 	}
 
 	double numberArgument(int &I, int Argc, char **Argv) {
-		if (I + 1 >= Argc)
-			throw std::runtime_error(std::string("missing value for ") + Argv[I]);
+		if (I + 1 >= Argc) throw std::runtime_error(std::string("missing value for ") + Argv[I]);
 		return std::atof(Argv[++I]);
 	}
 
 	Options parseArguments(int Argc, char **Argv) {
 		Options O;
-		if (Argc < 2)
-			return O;
+		
+		if (Argc < 2) return O;
+		
 		O.command = Argv[1];
 		for (int I = 2; I < Argc; ++I) {
 			std::string A = Argv[I];
@@ -150,12 +158,14 @@ namespace {
 
 	Analysis analyze(const Options &O, const std::string &Path, bool Execute) {
 		Analysis A;
+		
 		std::string Source = readFile(Path);
 		A.sourceLines = splitLines(Source);
 		A.runtime = std::make_unique<Runtime>(O.runtime, embeddedMock());
 		A.runtime->load(Source, Path);
-		if (Execute)
-			A.traced = A.runtime->run();
+		
+		if (Execute) A.traced = A.runtime->run();
+		
 		return A;
 	}
 
@@ -178,42 +188,41 @@ namespace {
 
 		if (O.json) {
 			json::Value Out = json::Value::makeObject();
+			
 			Out.set("unit", json::Value::makeString("VM cycle = LOADNIL"));
 			Out.set("unit_ns", json::Value::makeNumber(M.unitNs));
 			Out.set("provenance", provenanceToJson(M));
+			
 			json::Value &Results = Out.set("files", json::Value::makeObject());
+			
 			for (const ScoredFile &F : Files)
 				Results.set(F.path, scoreToJson(M, F.score, O.report));
-			if (WithVerdict)
-				Out.set("compare", verdictToJson(V, Files[0].path, Files[1].path));
+			if (WithVerdict) Out.set("compare", verdictToJson(V, Files[0].path, Files[1].path));
+			
 			std::printf("%s\n", json::dump(Out, 1).c_str());
 			return 0;
 		}
 		printProvenanceWarnings(M);
 		printScores(M, Files, O.report);
-		if (WithVerdict)
-			std::printf("\n%s", verdictText(V, Files[0].path, Files[1].path).c_str());
+		if (WithVerdict) std::printf("\n%s", verdictText(V, Files[0].path, Files[1].path).c_str());
 		return 0;
 	}
 
 	int runTrace(const Options &O) {
-		if (O.files.size() != 1)
-			throw std::runtime_error("trace needs one file");
+		if (O.files.size() != 1) throw std::runtime_error("trace needs one file");
 		Analysis A = analyze(O, O.files[0], true);
 		std::printf("%s\n", json::dump(traceToJson(A.runtime->functions(), A.traced, O.runtime.optimizationLevel)).c_str());
 		return 0;
 	}
 
 	int runRemarks(const Options &O) {
-		if (O.files.size() != 1)
-			throw std::runtime_error("remarks needs one file");
+		if (O.files.size() != 1) throw std::runtime_error("remarks needs one file");
 		std::printf("%s\n", compilerRemarks(readFile(O.files[0]), O.runtime).c_str());
 		return 0;
 	}
 
 	int runBytecode(const Options &O) {
-		if (O.files.size() != 1)
-			throw std::runtime_error("bytecode needs one file");
+		if (O.files.size() != 1) throw std::runtime_error("bytecode needs one file");
 		Analysis A = analyze(O, O.files[0], !O.score.isStatic);
 		std::fputs(bytecodeText(A.runtime->functions(), A.traced, A.sourceLines).c_str(), stdout);
 		return 0;
@@ -223,34 +232,24 @@ namespace {
 int main(int Argc, char **Argv) {
 	try {
 		lms::applyStudioFlags();
-		if (Argc >= 2 && std::strcmp(Argv[1], "mcp") == 0)
-			return runMcp();
-		if (Argc >= 2 && std::strcmp(Argv[1], "flags") == 0)
-			return runFlags(Argc, Argv);
-		if (Argc >= 2 && (std::strcmp(Argv[1], "stockfish") == 0 || std::strcmp(Argv[1], "try") == 0))
-			return runStockfish(Argc, Argv);
-		if (Argc >= 2 && std::strcmp(Argv[1], "solutions") == 0)
-			return runSolutions(Argc, Argv);
-		if (Argc >= 2 && std::strcmp(Argv[1], "anchors") == 0)
-			return runAnchors(Argc, Argv);
-		if (Argc >= 2 && std::strcmp(Argv[1], "build") == 0)
-			return runBuild(Argc, Argv);
-		if (Argc >= 2 && (std::strcmp(Argv[1], "update") == 0 || std::strcmp(Argv[1], "--update") == 0))
-			return runUpdate(Argc, Argv);
+		if (Argc >= 2 && std::strcmp(Argv[1], "mcp") == 0) return runMcp();
+		if (Argc >= 2 && std::strcmp(Argv[1], "flags") == 0) return runFlags(Argc, Argv);
+		if (Argc >= 2 && (std::strcmp(Argv[1], "stockfish") == 0 || std::strcmp(Argv[1], "try") == 0)) return runStockfish(Argc, Argv);
+		if (Argc >= 2 && std::strcmp(Argv[1], "static") == 0) return RunStatic(Argc, Argv);
+		if (Argc >= 2 && std::strcmp(Argv[1], "solutions") == 0) return runSolutions(Argc, Argv);
+		if (Argc >= 2 && std::strcmp(Argv[1], "anchors") == 0) return runAnchors(Argc, Argv);
+		if (Argc >= 2 && std::strcmp(Argv[1], "build") == 0) return runBuild(Argc, Argv);
+		if (Argc >= 2 && (std::strcmp(Argv[1], "update") == 0 || std::strcmp(Argv[1], "--update") == 0)) return runUpdate(Argc, Argv);
 		Options O = parseArguments(Argc, Argv);
 		if (O.command.empty() || O.command == "help" || O.command == "--help" || O.command == "-h") {
 			std::fputs(kUsage, stdout);
 			return O.command.empty() ? 2 : 0;
 		}
-		if (O.command == "trace")
-			return runTrace(O);
-		if (O.command == "bytecode")
-			return runBytecode(O);
-		if (O.command == "remarks")
-			return runRemarks(O);
+		if (O.command == "trace") return runTrace(O);
+		if (O.command == "bytecode") return runBytecode(O);
+		if (O.command == "remarks") return runRemarks(O);
 		bool IsVersion = O.command == "--version" || O.command == "version";
-		if (!IsVersion && O.command != "score" && O.command != "compare")
-			throw std::runtime_error("unknown command " + O.command);
+		if (!IsVersion && O.command != "score" && O.command != "compare") throw std::runtime_error("unknown command " + O.command);
 		std::string ModelText = O.modelPath.empty() ? std::string(embeddedModel()) : readFile(O.modelPath);
 		Model M = Model::load(ModelText, O.alloc);
 		if (O.modelPath.empty() && !O.reference)
@@ -258,8 +257,7 @@ int main(int Argc, char **Argv) {
 		if (IsVersion) {
 			if (O.json)
 				std::printf("%s\n", json::dump(provenanceToJson(M), 1).c_str());
-			else
-				printVersion(M);
+			else printVersion(M);
 			return 0;
 		}
 		return runScore(O, M);

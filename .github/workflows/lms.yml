@@ -59,6 +59,10 @@ jobs:
         shell: bash
         run: $(command -v python3 || command -v python) test_mcp.py
 
+      - name: Static analysis
+        shell: bash
+        run: $(command -v python3 || command -v python) test_static.py
+
       - name: Stockfish
         shell: bash
         run: $(command -v python3 || command -v python) test_stockfish.py

@@ -1,7 +1,5 @@
-//===--- McpTools.cpp - The tools of the MCP server -------------*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
 //===----------------------------------------------------------------------===//
-// Each tool answers twice: as text, laid out to be read, and as JSON that follows the tool's outputSchema. Documents (a solution, a reference file) come only as text.
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "McpTools.h"
@@ -15,10 +13,15 @@
 #include "Runtime.h"
 #include "Score.h"
 #include "Solutions.h"
+#include "Static.h"
 #include "Stockfish.h"
 #include "Verdict.h"
 
 #include "lobject.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <algorithm>
 #include <cctype>
@@ -32,17 +35,18 @@
 #include <utility>
 #include <vector>
 
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
+
 namespace fs = std::filesystem;
 
 namespace lms {
 	namespace {
 		using json::Value;
 
-		/// What code sent by an agent may use.
 		constexpr double kMaxSeconds = 10.0;
 		constexpr size_t kMaxBytes = size_t(1) << 30;
-
-		/// Longer sources are listed only where they cost something.
 		constexpr size_t kFullListing = 250;
 
 		constexpr const char *kTools = R"json([
@@ -230,6 +234,78 @@ namespace lms {
 )json"
 		// In pieces, since a compiler may refuse a literal over 16 KB.
 		R"json(	{
+		"name": "lms_static",
+		"title": "Find slow patterns and leaks",
+		"description": "Reads a file or a whole folder without running it and lists what is likely to be slow or to leak: work that grows with the square of the items, engine calls, allocations, remotes and waits in code that runs every frame, connections, threads and tables that only grow, data store mistakes and deprecated API. It follows calls from the signals (Heartbeat, PlayerAdded, remotes...) through functions and files to know how often each place runs, so each finding comes with its location, how it is reached and, when the price was measured, its cost per frame. Start here with code you do not know or cannot run, then use lms_score and lms_stockfish on the functions it lists as hot. It reports what the text shows, so read the code before changing it.",
+		"inputSchema": {
+			"type": "object",
+			"properties": {
+				"path": {"type": "string", "description": "Absolute path of a file or a folder. Give the folder when there is one: calls are followed between files. Packages folders are skipped."},
+				"code": {"type": "string", "description": "Luau source, when there is no file."},
+				"items": {"type": "number", "description": "Items assumed in a loop whose length is not written in the code. Default 100. Give the real size when you know it: the costs and the levels follow it."},
+				"level": {"type": "string", "enum": ["error", "warning", "info"], "description": "The least to report. error: wrong or grows without limit; warning (default): costly where it runs; info: small, or only sometimes true."},
+				"only": {"type": "array", "items": {"type": "string"}, "description": "Only these rules or categories: complexity, engine, frame, network, memory, api, compiler."},
+				"skip": {"type": "array", "items": {"type": "string"}, "description": "Rules or categories to leave out."},
+				"top": {"type": "number", "description": "Findings to show in the text. Default 30."}
+			}
+		},
+		"outputSchema": {
+			"type": "object",
+			"properties": {
+				"files": {"type": "integer"},
+				"lines": {"type": "integer"},
+				"functions": {"type": "integer"},
+				"items": {"type": "number"},
+				"lower_level": {"type": "integer", "description": "Findings below `level`, not listed."},
+				"ignored": {"type": "integer", "description": "Findings silenced by `-- lms-ignore: rule` comments."},
+				"unread": {"type": "array", "items": {"type": "string"}, "description": "Files with syntax errors."},
+				"findings": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"rule": {"type": "string"},
+							"severity": {"type": "string", "enum": ["error", "warning", "info"]},
+							"file": {"type": "string"},
+							"line": {"type": "integer"},
+							"column": {"type": "integer"},
+							"message": {"type": "string"},
+							"runs": {"type": "string", "description": "How often this place runs."},
+							"loops": {"type": "integer", "description": "Loops of unknown length around it, callers included."},
+							"ns_each_run": {"type": "number", "description": "Cost of one run of its handler, loops included. Absent when the price was not measured."},
+							"frame_percent": {"type": "number", "description": "Share of a 60 Hz frame, for code that runs every frame."},
+							"path": {"type": "string", "description": "How it is reached: the signal, then the functions."}
+						},
+						"required": ["rule", "severity", "file", "line", "column", "message", "runs", "loops"]
+					}
+				},
+				"rules": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {"rule": {"type": "string"}, "category": {"type": "string"}, "why": {"type": "string"}, "fix": {"type": "string"}, "next": {"type": "string", "description": "The tool that helps with it."}},
+						"required": ["rule", "category", "why", "fix"]
+					}
+				},
+				"hot": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {"name": {"type": "string"}, "file": {"type": "string"}, "line": {"type": "integer"}, "path": {"type": "string"}},
+						"required": ["name", "file", "line", "path"]
+					},
+					"description": "Functions that run every frame, the most repeated first."
+				}
+			},
+			"required": ["files", "lines", "functions", "items", "lower_level", "ignored", "unread", "findings", "rules", "hot"]
+		},
+		"annotations": {
+			"readOnlyHint": true,
+			"openWorldHint": false
+		}
+	},
+)json"
+		R"json(	{
 		"name": "lms_stockfish",
 		"title": "Search for faster rewrites",
 		"description": "Searches for a faster version of some Luau code the way a chess engine searches for a move: it tries small rewrites (hoisting, keeping repeated reads, counters in place of #t + 1, presizing, value loops, builtins, vector functions, your own alternatives), runs and prices each one, throws out those that change what the workload computes, and combines what pays until nothing in reach helps. One call is enough: searching its own result again changes nothing. Every change comes with its rule, cost before and after, confidence and assumptions. It never inlines, unrolls or changes the algorithm; it points at those places in `hints` for you to decide. Review the diff: the assumptions are yours to confirm.",
@@ -273,7 +349,7 @@ namespace lms {
 							"line": {"type": "integer", "description": "In the source as it was when the change was made."},
 							"before": {"type": "string"},
 							"after": {"type": "string"},
-							"level": {"type": "string", "enum": ["safe", "balanced", "aggressive"]},
+							"level": {"type": "string", "enum": ["safe", "balanced", "aggressive", "unproven"], "description": "unproven: one of your `alternatives`, checked only on this workload."},
 							"assumptions": {"type": "array", "items": {"type": "string"}, "description": "What has to be true for the change to be correct. Undo it if one is not."},
 							"before_cost_ns": {"type": "number", "description": "Per call, of the whole run before this change."},
 							"after_cost_ns": {"type": "number"},
@@ -503,26 +579,21 @@ namespace lms {
 
 		std::string textOf(const Value &Args, std::string_view Key) {
 			const Value *V = Args.find(Key);
-			if (!V || V->kind == Value::Kind::Null)
-				return {};
-			if (V->kind != Value::Kind::String)
-				throw std::runtime_error("`" + std::string(Key) + "` must be a string");
+			if (!V || V->kind == Value::Kind::Null) return {};
+			if (V->kind != Value::Kind::String) throw std::runtime_error("`" + std::string(Key) + "` must be a string");
 			return V->string;
 		}
 
 		double numberOf(const Value &Args, std::string_view Key, double Fallback) {
 			const Value *V = Args.find(Key);
-			if (!V || V->kind == Value::Kind::Null)
-				return Fallback;
-			if (!V->isNumber())
-				throw std::runtime_error("`" + std::string(Key) + "` must be a number");
+			if (!V || V->kind == Value::Kind::Null) return Fallback;
+			if (!V->isNumber()) throw std::runtime_error("`" + std::string(Key) + "` must be a number");
 			return V->number;
 		}
 
 		std::string readFile(const fs::path &Path) {
 			std::ifstream In(Path, std::ios::binary);
-			if (!In)
-				throw std::runtime_error("cannot read " + Path.string());
+			if (!In) throw std::runtime_error("cannot read " + Path.string());
 			std::stringstream Buf;
 			Buf << In.rdbuf();
 			return Buf.str();
@@ -532,20 +603,16 @@ namespace lms {
 			std::vector<std::string> Lines;
 			std::stringstream In(Text);
 			for (std::string Line; std::getline(In, Line);) {
-				if (!Line.empty() && Line.back() == '\r')
-					Line.pop_back();
+				if (!Line.empty() && Line.back() == '\r') Line.pop_back();
 				Lines.push_back(Line);
 			}
 			return Lines;
 		}
 
 		struct Program {
-			/// The chunk's name: the path for a file, so that its requires resolve.
 			std::string name;
-			/// The source with the workload after it.
 			std::string text;
 			std::vector<std::string> lines;
-			/// Lines of the source alone, and the line before the workload's first.
 			int sourceLines = 0;
 			int runOffset = 0;
 			bool hasRun = false;
@@ -553,8 +620,7 @@ namespace lms {
 
 		Program readProgram(const Value &Args, const std::string &Suffix) {
 			std::string Code = textOf(Args, "code" + Suffix), Path = textOf(Args, "path" + Suffix);
-			if (Code.empty() == Path.empty())
-				throw std::runtime_error("give either `code" + Suffix + "` or `path" + Suffix + "`");
+			if (Code.empty() == Path.empty()) throw std::runtime_error("give either `code" + Suffix + "` or `path" + Suffix + "`");
 			Program P;
 			P.name = Path.empty() ? "code" + Suffix : Path;
 			if (!Path.empty())
@@ -582,7 +648,6 @@ namespace lms {
 			std::unique_ptr<Runtime> runtime;
 			TraceMap traced;
 			Score score;
-			/// How many times each line ran: its most executed instruction in each function, added over the functions, since a call the compiler inlined runs the line inside the caller.
 			std::map<int, double> runs;
 		};
 
@@ -598,14 +663,12 @@ namespace lms {
 			Out.score = score(M, Out.runtime->functions(), Out.traced, ScoreOptions());
 			for (const Function &F : Out.runtime->functions()) {
 				auto It = Out.traced.find(F.proto);
-				if (It == Out.traced.end())
-					continue;
+				if (It == Out.traced.end()) continue;
 				std::map<int, double> Most;
 				for (const Instr &I : F.code)
 					Most[I.line] = std::max(Most[I.line], It->second[size_t(I.pc)].count);
 				for (auto [Line, Count] : Most)
-					if (Count > 0)
-						Out.runs[Line] += Count;
+					if (Count > 0) Out.runs[Line] += Count;
 			}
 			return Out;
 		}
@@ -615,15 +678,12 @@ namespace lms {
 			return It == P.runs.end() ? 0.0 : It->second;
 		}
 
-		/// The place of a line: "12", "run:3" in the workload, "Module.luau:12" in a required module.
 		std::string lineName(const Priced &P, int Line) {
 			if (Line >= kModuleLineStride) {
 				size_t Index = size_t(Line / kModuleLineStride) - 1;
-				if (Index < P.runtime->modules().size())
-					return P.runtime->modules()[Index].name + ":" + std::to_string(Line % kModuleLineStride);
+				if (Index < P.runtime->modules().size()) return P.runtime->modules()[Index].name + ":" + std::to_string(Line % kModuleLineStride);
 			}
-			if (P.program.hasRun && Line > P.program.runOffset)
-				return "run:" + std::to_string(Line - P.program.runOffset);
+			if (P.program.hasRun && Line > P.program.runOffset) return "run:" + std::to_string(Line - P.program.runOffset);
 			return std::to_string(Line);
 		}
 
@@ -631,8 +691,7 @@ namespace lms {
 			const std::vector<std::string> *Lines = &P.program.lines;
 			if (Line >= kModuleLineStride) {
 				size_t Index = size_t(Line / kModuleLineStride) - 1;
-				if (Index >= P.runtime->modules().size())
-					return {};
+				if (Index >= P.runtime->modules().size()) return {};
 				Lines = &P.runtime->modules()[Index].lines;
 				Line %= kModuleLineStride;
 			}
@@ -647,7 +706,6 @@ namespace lms {
 			return Out + format(" = %.3g%% of a 60 Hz frame%s\n", 100 * Each / (1e9 / 60), Calls != 1.0 ? " per call" : "");
 		}
 
-		/// Category names for a reader who does not know the model.
 		const char *plainName(Category C) {
 			switch (C) {
 			case Category::VmIssue: return "instructions";
@@ -661,8 +719,7 @@ namespace lms {
 			default: return categoryName(C);
 			}
 		}
-
-		/// The share \p Ns has of the total, which is 0 when nothing that ran has a cost.
+		
 		double percent(const Score &S, double Ns) { return S.ns > 0 ? 100 * Ns / S.ns : 0.0; }
 
 		std::vector<std::pair<double, Category>> sortedCategories(const Score &S) {
@@ -691,12 +748,10 @@ namespace lms {
 			return Begin == std::string::npos ? "" : S.substr(Begin, S.find_last_not_of(" \t") + 1 - Begin);
 		}
 
-		/// The lines of required modules that cost at least 0.5% of the total, most expensive first.
 		std::vector<int> moduleLines(const Priced &P) {
 			std::vector<std::pair<double, int>> Found;
 			for (auto [Line, Ns] : P.score.lines)
-				if (Line >= kModuleLineStride && Ns >= 0.005 * P.score.ns)
-					Found.emplace_back(Ns, Line);
+				if (Line >= kModuleLineStride && Ns >= 0.005 * P.score.ns) Found.emplace_back(Ns, Line);
 			std::sort(Found.rbegin(), Found.rend());
 			std::vector<int> Out;
 			for (size_t I = 0; I < std::min<size_t>(Found.size(), 20); ++I)
@@ -715,7 +770,6 @@ namespace lms {
 			};
 			int Last = 0;
 			for (int Line = 1; size_t(Line) <= P.program.lines.size(); ++Line) {
-				// The line that closes a module, which the caller did not write.
 				if (Line > P.program.sourceLines && Line <= P.program.runOffset)
 					continue;
 				if (!Full && Cost(Line) < 0.002 * P.score.ns)
@@ -732,20 +786,17 @@ namespace lms {
 			return Out;
 		}
 
-		/// What deserves attention, most expensive first, with one entry for the sites of a line that say the same.
 		std::vector<Flag> worthALook(const Priced &P, size_t Most) {
 			std::vector<Flag> Out;
 			for (const Flag &F : P.score.flags) {
 				auto Same = std::find_if(Out.begin(), Out.end(), [&](const Flag &O) { return O.line == F.line && O.kind == F.kind && O.op == F.op && O.detail == F.detail; });
 				if (Same == Out.end())
 					Out.push_back(F);
-				else
-					Same->ns += F.ns;
+				else Same->ns += F.ns;
 			}
 			std::stable_sort(Out.begin(), Out.end(), [](const Flag &A, const Flag &B) { return A.ns > B.ns; });
 			Out.erase(std::find_if(Out.begin(), Out.end(), [&](const Flag &F) { return F.ns < 0.005 * P.score.ns; }), Out.end());
-			if (Out.size() > Most)
-				Out.resize(Most);
+			if (Out.size() > Most) Out.resize(Most);
 			return Out;
 		}
 
@@ -760,11 +811,8 @@ namespace lms {
 		// The same as JSON
 		//===----------------------------------------------------------------------===//
 
-		/// A number an agent can read: four significant digits.
 		Value number(double N) { return Value::makeNumber(std::strtod(format("%.4g", N).c_str(), nullptr)); }
-
 		Value text(std::string S) { return Value::makeString(std::move(S)); }
-
 		Value lineJson(const Priced &P, int Line) {
 			double Count = runsOf(P, Line), Ns = std::max(costOf(P, Line), 0.0);
 			Value Row = Value::makeObject();
@@ -775,19 +823,14 @@ namespace lms {
 			Row.set("source", text(trimmed(sourceOf(P, Line))));
 			return Row;
 		}
-
-		/// The lines that ran, in order; of a long source only the ones that cost something, and then of required modules the most expensive.
 		Value linesJson(const Priced &P) {
 			Value Out = Value::makeArray();
 			bool Full = P.program.lines.size() <= kFullListing;
 			for (int Line = 1; size_t(Line) <= P.program.lines.size(); ++Line)
-				if (runsOf(P, Line) > 0 && (Full || costOf(P, Line) >= 0.002 * P.score.ns))
-					Out.push(lineJson(P, Line));
-			for (int Line : moduleLines(P))
-				Out.push(lineJson(P, Line));
+				if (runsOf(P, Line) > 0 && (Full || costOf(P, Line) >= 0.002 * P.score.ns)) Out.push(lineJson(P, Line));
+			for (int Line : moduleLines(P)) Out.push(lineJson(P, Line));
 			return Out;
 		}
-
 		Value totalsJson(const Model &M, const Priced &P, double Calls) {
 			Value Out = Value::makeObject();
 			Out.set("total_ns", number(P.score.ns));
@@ -796,12 +839,10 @@ namespace lms {
 			Out.set("ns_per_call", number(P.score.ns / Calls));
 			Out.set("frame_percent", number(100 * P.score.ns / Calls / (1e9 / 60)));
 			Value Where = Value::makeObject();
-			for (auto [Ns, C] : sortedCategories(P.score))
-				Where.set(plainName(C), number(percent(P.score, Ns)));
+			for (auto [Ns, C] : sortedCategories(P.score)) Where.set(plainName(C), number(percent(P.score, Ns)));
 			Out.set("where", Where);
 			return Out;
 		}
-
 		Value notesJson(const Priced &P, size_t Most) {
 			Value Out = Value::makeArray();
 			for (const Flag &F : worthALook(P, Most)) {
@@ -814,7 +855,6 @@ namespace lms {
 			}
 			return Out;
 		}
-
 		Value warningsJson(const Model &M) {
 			Value Out = Value::makeArray();
 			for (const std::string &W : provenanceWarnings(M))
@@ -823,40 +863,34 @@ namespace lms {
 		}
 
 		//===----------------------------------------------------------------------===//
-		// The compiler's cost model
+		// Compiler Cost Model
 		//===----------------------------------------------------------------------===//
 
-		/// The cost Luau stores with a function it could inline, about one unit per instruction: the first byte is the cost, the next seven what it saves when each argument is a constant. Nothing is stored (0) for a function that captures variables or whose number of results varies.
 		int compilerCost(const Proto *P) { return int(P->cost & 0x7f); }
 
-		/// {argument, units saved when it is a constant}.
 		std::vector<std::pair<int, int>> constantSavings(const Proto *P) {
 			std::vector<std::pair<int, int>> Out;
 			for (int Argument = 1; P->cost && Argument <= std::min(int(P->numparams), 7); ++Argument)
-				if (int Saved = int((P->cost >> (8 * Argument)) & 0x7f))
-					Out.emplace_back(Argument, Saved);
+				if (int Saved = int((P->cost >> (8 * Argument)) & 0x7f)) Out.emplace_back(Argument, Saved);
 			return Out;
 		}
 
 		std::string compilerCostText(const Proto *P) {
-			if (P->cost == 0)
-				return "";
+			if (P->cost == 0) return "";
 			std::string Savings;
 			for (auto [Argument, Saved] : constantSavings(P))
 				Savings += format("%s-%d if argument %d is constant", Savings.empty() ? " (" : ", ", Saved, Argument);
 			return (compilerCost(P) == 0x7f ? "127 or more" : std::to_string(compilerCost(P))) + (Savings.empty() ? "" : Savings + ")");
 		}
-
+		
 		Value functionJson(const Function &F) {
 			Value Out = Value::makeObject();
 			Out.set("name", text(F.name.empty() ? "anonymous function" : F.name));
 			Out.set("line", Value::makeNumber(F.lineDefined));
-			if (F.proto->cost == 0)
-				return Out;
+			if (F.proto->cost == 0) return Out;
 			Out.set("compiler_cost", Value::makeNumber(compilerCost(F.proto)));
 			std::vector<std::pair<int, int>> Savings = constantSavings(F.proto);
-			if (Savings.empty())
-				return Out;
+			if (Savings.empty()) return Out;
 			Value &List = Out.set("saved_by_constant_arguments", Value::makeArray());
 			for (auto [Argument, Saved] : Savings) {
 				Value &Row = List.push(Value::makeObject());
@@ -872,26 +906,21 @@ namespace lms {
 
 		struct FunctionState {
 			const Function *function;
-			/// "ran", "inlined" (its code ran inside its callers) or "never_ran".
 			const char *state;
-			/// Of one call, guessed without running it; only when it never ran.
 			double estimateNs = 0.0;
 		};
 
-		/// The functions of the source (not of the workload).
 		std::vector<FunctionState> functionStates(const Model &M, const Priced &P) {
 			std::vector<FunctionState> Out;
 			bool IsMain = true;
 			for (const Function &F : P.runtime->functions()) {
 				if (std::exchange(IsMain, false) || F.lineDefined > P.program.sourceLines)
 					continue;
-				// The function that wraps a module.
 				if (P.program.runOffset > P.program.sourceLines && F.lineDefined == 1 && F.name.empty())
 					continue;
 				if (P.traced.count(F.proto) > 0) {
 					Out.push_back({&F, "ran"});
 				} else if (std::any_of(F.code.begin(), F.code.end(), [&](const Instr &I) { return I.line != F.lineDefined && runsOf(P, I.line) > 0; })) {
-					// The line of the definition runs when the closure is made, so it says nothing.
 					Out.push_back({&F, "inlined"});
 				} else {
 					TraceMap Guess;
@@ -971,12 +1000,10 @@ namespace lms {
 			return {Out, Data};
 		}
 
-		/// The lines that hold at least 2% of the time, at most eight.
 		std::vector<int> topLines(const Priced &P) {
 			std::vector<std::pair<double, int>> Found;
 			for (auto [Line, Ns] : P.score.lines)
-				if (Ns >= 0.02 * P.score.ns)
-					Found.emplace_back(Ns, Line);
+				if (Ns >= 0.02 * P.score.ns) Found.emplace_back(Ns, Line);
 			std::sort(Found.rbegin(), Found.rend());
 			std::vector<int> Out;
 			for (size_t I = 0; I < std::min<size_t>(Found.size(), 8); ++I)
@@ -1040,7 +1067,6 @@ namespace lms {
 			return Out;
 		}
 
-		/// The source and the search options in \p Args.
 		std::string readSearch(const Value &Args, SearchOptions &Options) {
 			std::string Code = textOf(Args, "code"), Path = textOf(Args, "path");
 			if (Code.empty() == Path.empty())
@@ -1124,12 +1150,12 @@ namespace lms {
 					Row.set("line", Value::makeNumber(Next.line()));
 					Row.set("before", text(Next.before));
 					Row.set("after", text(Next.after));
-					Row.set("level", text(levelName(Next.level)));
+					Row.set("level", text(Next.rule == "yours" ? "unproven" : levelName(Next.level)));
 					Row.set("assumptions", list(Next.assumptions));
 					Row.set("before_cost_ns", number(C.before / Calls));
 					Row.set("after_cost_ns", number(C.after / Calls));
 					Row.set("confidence_percent", number(100 * C.confidence));
-					Out += format("  %s, line %d (%s): ", Next.rule.c_str(), Next.line(), levelName(Next.level)) + oneLine(Next.before) + "  ->  " + oneLine(Next.after) + "\n";
+					Out += format("  %s, line %d (%s): ", Next.rule.c_str(), Next.line(), Next.rule == "yours" ? "unproven" : levelName(Next.level)) + oneLine(Next.before) + "  ->  " + oneLine(Next.after) + "\n";
 					bool IsLast = &Next == &C.moves.back();
 					Out += IsLast ? format("    %s -> %s, confidence %.0f%%", formatTime(C.before / Calls).c_str(), formatTime(C.after / Calls).c_str(), 100 * C.confidence) : "    pays only with the next one";
 					Out += (Next.assumptions.empty() ? "" : "; assumes " + joined(Next.assumptions, "; ")) + "\n";
@@ -1154,7 +1180,6 @@ namespace lms {
 				Row.set("before", text(J.move.before));
 				Row.set("after", text(J.move.after));
 				Row.set("reason", text(Why));
-				// What changes nothing measurable is in the JSON only, unless the caller asked about it.
 				if (J.reason == "no gain" && J.move.rule != "yours")
 					continue;
 				Out += (std::exchange(IsFirst, false) ? "\ntried and not kept:\n" : "") + format("  %s, line %d: ", J.move.rule.c_str(), J.move.line()) + oneLine(J.move.before) + "  ->  " + oneLine(J.move.after) + "  (" + Why + ")\n";
@@ -1267,8 +1292,7 @@ namespace lms {
 						Out += std::string(20, ' ');
 					}
 					Row.set("same_result", Value::makeBool(A.isSame));
-					if (!A.difference.empty())
-						Row.set("difference", text(A.difference));
+					if (!A.difference.empty()) Row.set("difference", text(A.difference));
 					Out += joined(Parts, ", and ") + (A.isSame ? "" : "   CHANGES THE RESULT (" + A.difference + ")") + "\n";
 				}
 				Data.set("combinations", Value::makeNumber(double(R.combinations)));
@@ -1283,7 +1307,6 @@ namespace lms {
 			return {Out + provenance(M), Data};
 		}
 
-		/// The remarks the compiler wrote above the lines of the source, each with the line it speaks about.
 		Value remarksJson(const std::string &Annotated, const std::vector<std::string> &Source) {
 			constexpr std::string_view kMark = "-- remark: ";
 			Value Out = Value::makeArray();
@@ -1338,6 +1361,28 @@ namespace lms {
 			return {Out, Data};
 		}
 
+		//===----------------------------------------------------------------------===//
+		// lms_static
+		//===----------------------------------------------------------------------===//
+
+		ToolResult StaticTool(const Value &Args) {
+			std::string Code = textOf(Args, "code"), Path = textOf(Args, "path");
+			if (Code.empty() == Path.empty()) throw std::runtime_error("give either `code` or `path`");
+
+			StaticOptions Options;
+			Options.Items = std::max(numberOf(Args, "items", Options.Items), 1.0);
+			Options.Top = size_t(std::max(numberOf(Args, "top", double(Options.Top)), 1.0));
+			if (std::string Level = textOf(Args, "level"); !Level.empty()) Options.Least = SeverityNamed(Level);
+			for (auto [Key, Chosen] : {std::make_pair("only", &Options.Only), std::make_pair("skip", &Options.Skip)})
+				for (const std::string &Name : textsOf(Args.find(Key))) {
+					bool IsKnown = std::any_of(StaticRules().begin(), StaticRules().end(), [&](const StaticRule &R) { return Name == R.Id || Name == R.Category; });
+					if (!IsKnown) throw std::runtime_error("no rule or category '" + Name + "'; `lms static rules` lists them");
+					Chosen->insert(Name);
+				}
+			StaticReport Report = CheckStatic(loadModel(), Path.empty() ? std::vector<SourceText>{{"code", Code}} : ReadSources(Path), Options);
+			return {StaticText(Report, Options), StaticJson(Report, Options)};
+		}
+
 		ToolResult solutionsTool(const Value &Args) {
 			std::string Id = textOf(Args, "id"), Part = textOf(Args, "part");
 			if (!Id.empty())
@@ -1378,11 +1423,11 @@ namespace lms {
 			std::string Topic = textOf(Args, "topic"), Find = lower(textOf(Args, "find")), Out;
 			std::map<std::string, fs::path> Topics = referenceFiles();
 			if (!Topic.empty() && !Topics.count(Topic)) {
-				for (const auto &[Name, Path] : Topics)
-					Out += " " + Name;
+				for (const auto &[Name, Path] : Topics) Out += " " + Name;
 				throw std::runtime_error("no topic '" + Topic + "'; there are:" + Out);
 			}
 			Value Data = Value::makeObject();
+			
 			if (Find.empty()) {
 				if (!Topic.empty())
 					return {referenceText(Topics[Topic]), Value()};
@@ -1393,8 +1438,7 @@ namespace lms {
 					Row.set("topic", text(Name));
 					Value &SectionList = Row.set("sections", Value::makeArray());
 					for (const std::string &Line : splitLines(referenceText(Path))) {
-						if (Line.rfind("## ", 0) != 0)
-							continue;
+						if (Line.rfind("## ", 0) != 0) continue;
 						Sections += (Sections.empty() ? "" : "; ") + Line.substr(3);
 						SectionList.push(text(Line.substr(3)));
 					}
@@ -1402,8 +1446,11 @@ namespace lms {
 				}
 				return {Out, Data};
 			}
+			
 			Value &Matches = Data.set("matches", Value::makeArray());
+			
 			size_t Left = 60;
+			
 			for (const auto &[Name, Path] : Topics) {
 				if (!Topic.empty() && Name != Topic)
 					continue;
@@ -1411,8 +1458,7 @@ namespace lms {
 				for (const std::string &Line : splitLines(referenceText(Path))) {
 					if (Line.rfind("#", 0) == 0)
 						Section = Line.substr(std::min(Line.find(' ') + 1, Line.size()));
-					if (lower(Line).find(Find) == std::string::npos)
-						continue;
+					if (lower(Line).find(Find) == std::string::npos) continue;
 					if (Left-- == 0) {
 						Data.set("more", Value::makeBool(true));
 						return {Out + "... more lines match; narrow `find` or give a `topic`\n", Data};
@@ -1431,7 +1477,7 @@ namespace lms {
 
 		const std::map<std::string, ToolResult (*)(const Value &)> &tools() {
 			static const std::map<std::string, ToolResult (*)(const Value &)> Tools = {{"lms_score", scoreTool}, {"lms_compare", compareTool},
-				{"lms_stockfish", stockfishTool}, {"lms_try", tryTool}, {"lms_compiler", compilerTool}, {"lms_solutions", solutionsTool}, {"lms_reference", referenceTool}};
+				{"lms_static", StaticTool}, {"lms_stockfish", stockfishTool}, {"lms_try", tryTool}, {"lms_compiler", compilerTool}, {"lms_solutions", solutionsTool}, {"lms_reference", referenceTool}};
 			return Tools;
 		}
 	} // namespace
@@ -1440,20 +1486,19 @@ namespace lms {
 		fs::path Root = skillRoot();
 		std::map<std::string, fs::path> Out = {{"guide", Root / "SKILL.md"}, {"methodology", Root / "METHODOLOGY.md"}};
 		for (const fs::directory_entry &E : fs::directory_iterator(Root / "references"))
-			if (E.path().extension() == ".md")
-				Out[E.path().stem().string()] = E.path();
+			if (E.path().extension() == ".md") Out[E.path().stem().string()] = E.path();
 		return Out;
 	}
-
+	
 	std::string referenceText(const fs::path &File) {
 		std::string Text = readFile(File);
 		Text.erase(std::remove(Text.begin(), Text.end(), '\r'), Text.end());
 		size_t End = Text.rfind("---\n", 0) == 0 ? Text.find("\n---\n", 3) : std::string::npos;
 		return End == std::string::npos ? Text : Text.substr(std::min(Text.find_first_not_of('\n', End + 5), Text.size()));
 	}
-
+	
 	Value toolList() { return json::parse(kTools); }
-
+	
 	bool hasTool(const std::string &Name) { return tools().count(Name) > 0; }
 
 	ToolResult callTool(const std::string &Name, const Value &Arguments) { return tools().at(Name)(Arguments); }

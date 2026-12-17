@@ -1,8 +1,12 @@
-//===--- Verdict.cpp - Is one version significantly faster? -----*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Verdict.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <algorithm>
 #include <cmath>
@@ -20,7 +24,7 @@ namespace lms {
 			return Total;
 		}
 	} // namespace
-
+	
 	const char *Verdict::label() const {
 		switch (kind) {
 		case Kind::Significantly: return "SIGNIFICANTLY_FASTER";
@@ -29,7 +33,7 @@ namespace lms {
 		}
 		return "TIE";
 	}
-
+	
 	double pairSigma(const Model &M, const Score &A, const Score &B) {
 		double Ta = positiveTotal(A), Tb = positiveTotal(B);
 		if (Ta == 0.0 || Tb == 0.0)
@@ -46,7 +50,7 @@ namespace lms {
 		}
 		return M.verdict.k * std::sqrt(Variance + M.verdict.noise * M.verdict.noise);
 	}
-
+	
 	Verdict compare(const Model &M, const Score &A, const Score &B) {
 		Verdict V;
 		double LogRatio = A.ns > 0 && B.ns > 0 ? std::log(B.ns / A.ns) : 0.0;

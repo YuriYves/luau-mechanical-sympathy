@@ -1,10 +1,13 @@
-//===--- Rewrite.cpp - Faster ways to write a piece of Luau -----*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Rewrite.h"
-
 #include "Syntax.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <algorithm>
 #include <cctype>
@@ -16,11 +19,14 @@
 #include <stdexcept>
 #include <utility>
 
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
+
 using namespace Luau;
 
 namespace lms {
 	namespace {
-		/// How tightly an expression holds together, from 0 (if-then-else) to kPrimary.
 		constexpr int kPrimary = 100;
 		constexpr int kUnary = 8;
 
@@ -41,20 +47,16 @@ namespace lms {
 		}
 
 		int precedence(AstExpr *E) {
-			if (auto *B = E->as<AstExprBinary>())
-				return precedence(B->op);
-			if (E->is<AstExprUnary>() || E->is<AstExprTypeAssertion>())
-				return kUnary;
+			if (auto *B = E->as<AstExprBinary>()) return precedence(B->op);
+			if (E->is<AstExprUnary>() || E->is<AstExprTypeAssertion>()) return kUnary;
 			return E->is<AstExprIfElse>() ? 0 : kPrimary;
 		}
 
-		/// The shortest text that reads back as \p N.
 		std::string numberText(double N) {
 			char Buffer[40];
 			for (int Digits = 1; Digits <= 17; ++Digits) {
 				std::snprintf(Buffer, sizeof(Buffer), "%.*g", Digits, N);
-				if (std::strtod(Buffer, nullptr) == N)
-					break;
+				if (std::strtod(Buffer, nullptr) == N) break;
 			}
 			return std::string(Buffer).find("e+") == std::string::npos ? Buffer : std::to_string(int64_t(N));
 		}
@@ -64,7 +66,6 @@ namespace lms {
 			return N > 0 && std::isfinite(N) && std::frexp(N, &Exponent) == 0.5;
 		}
 
-		/// Every word of \p Code that could be a variable: not one right after a single dot.
 		void addWords(std::string_view Code, std::set<std::string> &Out) {
 			for (size_t I = 0; I < Code.size();) {
 				if (!std::isalpha(static_cast<unsigned char>(Code[I])) && Code[I] != '_') {
@@ -72,35 +73,32 @@ namespace lms {
 					continue;
 				}
 				size_t Begin = I;
-				while (I < Code.size() && (std::isalnum(static_cast<unsigned char>(Code[I])) || Code[I] == '_'))
-					++I;
+				while (I < Code.size() && (std::isalnum(static_cast<unsigned char>(Code[I])) || Code[I] == '_')) ++I;
 				bool IsField = Begin > 0 && Code[Begin - 1] == '.' && !(Begin > 1 && Code[Begin - 2] == '.');
-				if (!IsField)
-					Out.emplace(Code.substr(Begin, I - Begin));
+				if (!IsField) Out.emplace(Code.substr(Begin, I - Begin));
 			}
 		}
 
 		class Rewriter {
 		public:
 			Rewriter(const std::string &Source, Level Most, std::string_view Around) : S(Source), Most(Most) {
-				Taken = {"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
-					"continue", "type", "export", "const", "class", "string", "table", "math", "vector", "buffer", "next", "select", "print", "game", "workspace", "script", "time", "tick", "error"};
+				Taken = {"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while", "continue", "type", "export", "const", "class", "string", "table", "math", "vector", "buffer", "next", "select", "print", "game", "workspace", "script", "time", "tick", "error"};
+				
 				for (int I = 0; I < S.size(); ++I)
-					if (auto *G = S.as<AstExprGlobal>(I))
-						Taken.insert(G->name.value);
-				for (const auto &[L, B] : S.bindings())
-					Taken.insert(L->name.value);
+					if (auto *G = S.as<AstExprGlobal>(I)) Taken.insert(G->name.value);
+				for (const auto &[L, B] : S.bindings()) Taken.insert(L->name.value);
+				
 				addWords(Around, Taken);
 				addWords(Around, Outside);
+				
 				IsModuleWithWorkload = !Around.empty() && endsInReturn(Source);
+				
 				for (const auto &[L, B] : S.bindings())
-					if (std::string_view Name = L->name.value; Name.size() > 1)
-						++(std::isupper(static_cast<unsigned char>(Name[0])) ? Capitals : Lowers);
+					if (std::string_view Name = L->name.value; Name.size() > 1) ++(std::isupper(static_cast<unsigned char>(Name[0])) ? Capitals : Lowers);
 			}
 
 			std::vector<Move> moves() {
-				if (S.failed())
-					return {};
+				if (S.failed()) return {};
 				for (int I = 0; I < S.size(); ++I) {
 					expression(I);
 					if (auto *L = S.as<AstStatFor>(I))
@@ -141,7 +139,6 @@ namespace lms {
 						M.lines.push_back(int(L) + 1);
 			}
 
-			/// A move with assumptions is never safe.
 			void propose(Move M) {
 				if (!M.assumptions.empty() && M.level == Level::Safe)
 					M.level = Level::Balanced;
@@ -167,20 +164,19 @@ namespace lms {
 						return Next;
 			}
 
-			/// \p E as an operand that has to hold together at least as tightly as \p Needed.
 			std::string operand(AstExpr *E, int Needed) const {
 				AstExpr *Inner = withoutParentheses(E);
 				return precedence(Inner) >= Needed ? S.text(Inner) : "(" + S.text(Inner) + ")";
 			}
 
-			/// Puts \p Text, of precedence \p Holds, where expression \p At is, with the parentheses its place asks for.
 			Edit replace(int At, const std::string &Text, int Holds) const {
 				int Up = S.parent(At);
-				// Parentheses around a call cut it to one value; nothing put here gives more than one.
+				
 				if (Holds == kPrimary)
-					while (Up >= 0 && S.node(Up)->is<AstExprGroup>())
-						At = std::exchange(Up, S.parent(Up));
+					while (Up >= 0 && S.node(Up)->is<AstExprGroup>()) At = std::exchange(Up, S.parent(Up));
+					
 				bool Wrap = false;
+				
 				if (auto *B = S.as<AstExprBinary>(Up)) {
 					bool IsRight = S.node(At) == B->right, RightFirst = B->op == AstExprBinary::Pow || B->op == AstExprBinary::Concat;
 					Wrap = Holds < precedence(B->op) || (Holds == precedence(B->op) && IsRight != RightFirst);
@@ -193,10 +189,10 @@ namespace lms {
 				} else if (auto *C = S.as<AstExprCall>(Up)) {
 					Wrap = Holds < kPrimary && S.node(At) == C->func;
 				}
+				
 				return {S.begin(S.node(At)), S.end(S.node(At)), Wrap ? "(" + Text + ")" : Text};
 			}
 
-			/// What separates a new statement from statement \p Statement: a line with its indentation, or a semicolon when something else precedes it on its line.
 			std::string separator(int Statement) const {
 				size_t At = S.begin(S.node(Statement)), Line = At;
 				while (Line > 0 && S.source()[Line - 1] != '\n')
@@ -224,7 +220,6 @@ namespace lms {
 				propose(std::move(M));
 			}
 
-			/// "`x` is a number", unless the source proves it.
 			std::vector<std::string> numbers(std::initializer_list<AstExpr *> List) const {
 				std::vector<std::string> Found;
 				for (AstExpr *E : List)
@@ -233,7 +228,6 @@ namespace lms {
 				return Found;
 			}
 
-			/// The square root of vector.dot(v, v).
 			void rootOfDot(int I, AstExpr *Square) {
 				auto *Dot = withoutParentheses(Square)->as<AstExprCall>();
 				if (!Dot || S.calledBuiltin(Dot) != "vector.dot" || Dot->args.size != 2 || S.canonical(Dot->args.data[0]).empty() || S.canonical(Dot->args.data[0]) != S.canonical(Dot->args.data[1]))
@@ -247,23 +241,27 @@ namespace lms {
 					Assumptions.push_back("`" + S.text(withoutParentheses(Low)) + "` is not above `" + S.text(withoutParentheses(High)) + "`");
 			}
 
-			/// math.min(math.max(x, low), high), in any order, is math.clamp.
 			bool isNestedLimit(int I, AstExprCall *C, const std::string &Path) {
 				for (size_t K = 0; K < 2; ++K) {
 					auto *Inner = withoutParentheses(C->args.data[K])->as<AstExprCall>();
 					std::string Other = Inner && Inner->args.size == 2 ? S.calledBuiltin(Inner) : "";
+					
 					if ((Other != "math.max" && Other != "math.min") || Other == Path)
 						continue;
-					// Of the inner two, the constant is the limit.
+					
 					size_t Limit = S.isConstant(Inner->args.data[0]) ? 0 : 1;
+					
 					AstExpr *X = Inner->args.data[1 - Limit], *Near = Inner->args.data[Limit], *Far = C->args.data[1 - K];
 					AstExpr *Low = Path == "math.min" ? Near : Far, *High = Path == "math.min" ? Far : Near;
+					
 					std::vector<std::string> Assumptions = numbers({X, Low, High});
 					addOrder(Low, High, Assumptions);
+					
 					if (K != 0 || Limit != 1)
 						Assumptions.push_back("`" + S.text(withoutParentheses(X)) + "` is not NaN");
 					expressionMove("clamp", I, "math.clamp(" + S.text(withoutParentheses(X)) + ", " + S.text(withoutParentheses(Low)) + ", " + S.text(withoutParentheses(High)) + ")", kPrimary, Level::Safe,
 						Assumptions);
+					
 					return true;
 				}
 				return false;
@@ -286,23 +284,21 @@ namespace lms {
 			bool isSimple(AstExpr *E) const { return isName(E) || S.isConstant(E); }
 
 			void expression(int I) {
-				if (S.isTarget(I))
-					return;
-				if (auto *C = S.as<AstExprCall>(I))
-					call(I, C);
-				else if (auto *B = S.as<AstExprBinary>(I))
-					binary(I, B);
-				else if (auto *N = S.as<AstExprIndexName>(I))
-					member(I, N);
+				if (S.isTarget(I)) return;
+				if (auto *C = S.as<AstExprCall>(I)) call(I, C);
+				else if (auto *B = S.as<AstExprBinary>(I)) binary(I, B);
+				else if (auto *N = S.as<AstExprIndexName>(I)) member(I, N);
 			}
 
 			void call(int I, AstExprCall *C) {
 				auto Argument = [&](size_t K) { return C->args.data[K]; };
 				size_t Count = C->args.size;
+				
 				if (C->self) {
 					method(I, C, C->func->as<AstExprIndexName>());
 					return;
 				}
+				
 				std::string Path = S.calledBuiltin(C);
 				if (Path == "math.floor" && Count == 1) {
 					if (auto *Division = withoutParentheses(Argument(0))->as<AstExprBinary>(); Division && Division->op == AstExprBinary::Div)
@@ -311,7 +307,6 @@ namespace lms {
 				} else if (Path == "math.pow" && Count == 2) {
 					expressionMove("power", I, operand(Argument(0), 11) + " ^ " + operand(Argument(1), 10), 10, Level::Safe, numbers({Argument(0), Argument(1)}));
 				} else if (Path == "math.sqrt" && Count == 1) {
-					// The VM takes the square root itself for a constant power of 0.5.
 					expressionMove("power", I, operand(Argument(0), 11) + " ^ 0.5", 10, Level::Safe, numbers({Argument(0)}));
 					rootOfDot(I, Argument(0));
 				} else if (Path == "math.clamp" && Count == 3 && isSimple(Argument(0)) && isSimple(Argument(1)) && isSimple(Argument(2))) {
@@ -330,23 +325,26 @@ namespace lms {
 					expressionMove("length", I, "#" + operand(Argument(0), kUnary), kUnary, Level::Safe, strings(Argument(0)));
 				} else if (Path == "tostring" && Count == 1) {
 					auto *Joined = S.as<AstExprBinary>(S.parent(I));
+					
 					if (Joined && Joined->op == AstExprBinary::Concat) {
 						std::vector<std::string> Assumptions;
-						if (!S.isNumber(Argument(0)) && !S.isString(Argument(0)))
-							Assumptions.push_back("`" + S.text(Argument(0)) + "` is a string or a number");
+						if (!S.isNumber(Argument(0)) && !S.isString(Argument(0))) Assumptions.push_back("`" + S.text(Argument(0)) + "` is a string or a number");
 						expressionMove("concat-number", I, operand(Argument(0), 6), 6, Level::Safe, Assumptions);
 					}
+					
 				} else if (Path == "Vector3.new" && Count == 3) {
 					expressionMove("vector-create", I, "vector.create" + S.text(C).substr(S.text(C->func).size()), kPrimary, Level::Safe, {});
 				} else if (Path == "table.insert" && Count == 2 && S.as<AstStatExpr>(S.parent(I)) && isPath(Argument(0))) {
 					std::string Table = S.text(Argument(0)), Text = Table + "[#" + Table + " + 1] = " + S.text(Argument(1));
+					
 					Move M = start("append", I);
+					
 					M.edits.push_back({S.begin(C), S.end(C), Text});
 					M.before = S.text(C);
 					M.after = Text;
+					
 					if (!S.isNeverNil(Argument(1)))
 						M.assumptions.push_back("`" + S.text(Argument(1)) + "` is never nil");
-					// The length is now read before the value is computed.
 					if (const Effects &Value = S.effects(S.indexOf(Argument(1))); Value.calls || !Value.tables.empty())
 						M.assumptions.push_back("`" + S.text(Argument(1)) + "` does not append to `" + Table + "`");
 					propose(std::move(M));
@@ -354,8 +352,7 @@ namespace lms {
 			}
 
 			void method(int I, AstExprCall *C, AstExprIndexName *Method) {
-				if (!Method)
-					return;
+				if (!Method) return;
 				std::string Name = Method->index.value, Base = S.text(withoutParentheses(Method->expr)), Arguments;
 				if (C->args.size) {
 					size_t From = S.begin(C->args.data[0]);
@@ -366,32 +363,32 @@ namespace lms {
 				else if (Name == "byte" || Name == "sub" || Name == "format" || Name == "rep" || Name == "lower" || Name == "upper")
 					expressionMove("string-function", I, "string." + Name + "(" + Base + Arguments + ")", kPrimary, Level::Safe, strings(Method->expr));
 				else if ((Name == "Dot" || Name == "Cross") && C->args.size == 1)
-					expressionMove("vector-function", I, std::string("vector.") + (Name == "Dot" ? "dot" : "cross") + "(" + Base + Arguments + ")", kPrimary, Level::Balanced,
-						{"`" + Base + "` is a Vector3"});
+					expressionMove("vector-function", I, std::string("vector.") + (Name == "Dot" ? "dot" : "cross") + "(" + Base + Arguments + ")", kPrimary, Level::Balanced, {"`" + Base + "` is a Vector3"});
 			}
 
 			void bits(int I, AstExprCall *C, const std::string &Path) {
-				if (C->args.size != 2)
-					return;
+				if (C->args.size != 2) return;
+				
 				AstExpr *X = C->args.data[0];
 				const double *K = numberValue(C->args.data[1]);
-				if (!K || *K != std::floor(*K) || *K < 0)
-					return;
+				
+				if (!K || *K != std::floor(*K) || *K < 0) return;
+				
 				std::string Range = "`" + S.text(withoutParentheses(X)) + "` is a whole number from 0 to ";
 				if (Path == "bit32.band") {
 					if (isPowerOfTwo(*K + 1) && *K < 4294967296.0)
 						expressionMove("bits-to-arithmetic", I, operand(X, 7) + " % " + numberText(*K + 1), 7, Level::Balanced, {Range + "4294967295"});
 				} else if (*K < 32) {
 					bool IsLeft = Path == "bit32.lshift";
-					expressionMove("bits-to-arithmetic", I, operand(X, 7) + (IsLeft ? " * " : " // ") + numberText(std::ldexp(1, int(*K))), 7, Level::Balanced,
-						{Range + numberText(IsLeft ? std::ldexp(1, 32 - int(*K)) - 1 : 4294967295.0)});
+					expressionMove("bits-to-arithmetic", I, operand(X, 7) + (IsLeft ? " * " : " // ") + numberText(std::ldexp(1, int(*K))), 7, Level::Balanced, {Range + numberText(IsLeft ? std::ldexp(1, 32 - int(*K)) - 1 : 4294967295.0)});
 				}
 			}
 
 			void member(int I, AstExprIndexName *N) {
 				std::string Name = N->index.value;
-				if ((Name != "Magnitude" && Name != "Unit") || N->op != '.')
-					return;
+				
+				if ((Name != "Magnitude" && Name != "Unit") || N->op != '.') return;
+				
 				std::string Base = S.text(withoutParentheses(N->expr));
 				expressionMove("vector-function", I, (Name == "Unit" ? "vector.normalize(" : "vector.magnitude(") + Base + ")", kPrimary, Level::Balanced, {"`" + Base + "` is a Vector3"});
 			}
@@ -399,10 +396,11 @@ namespace lms {
 			void binary(int I, AstExprBinary *B) {
 				const double *K = numberValue(B->right);
 				std::string Left = S.text(withoutParentheses(B->left));
+				
 				const std::string Rounds = "the last digit may round differently";
+				
 				switch (B->op) {
 				case AstExprBinary::Div:
-					// Multiplying by 1/c is exact when c is a power of two, whose inverse has no rounding.
 					if (K && *K != 0 && std::fabs(*K) != 1 && !S.isConstant(B->left)) {
 						if (isPowerOfTwo(std::fabs(*K)) && std::fabs(*K) < 1e15)
 							expressionMove("reciprocal", I, operand(B->left, 7) + " * " + numberText(1 / *K), 7, Level::Safe, {});
@@ -437,7 +435,6 @@ namespace lms {
 					break;
 				}
 				case AstExprBinary::Mul: {
-					// x * x * x
 					auto *Square = withoutParentheses(B->left)->as<AstExprBinary>();
 					if (Square && Square->op == AstExprBinary::Mul && isName(B->right) && S.canonical(Square->left) == S.canonical(B->right) && S.canonical(Square->right) == S.canonical(B->right))
 						expressionMove("power", I, S.text(withoutParentheses(B->right)) + " ^ 3", 10, Level::Safe, numbers({B->right}));
@@ -454,12 +451,13 @@ namespace lms {
 				}
 			}
 
-			/// a.X * b.X + a.Y * b.Y + a.Z * b.Z
 			void dotProduct(int I, AstExprBinary *Sum) {
 				std::vector<AstExpr *> Terms;
+				
 				std::function<void(AstExpr *)> Flatten = [&](AstExpr *E) {
 					E = withoutParentheses(E);
 					auto *B = E->as<AstExprBinary>();
+					
 					if (!B || B->op != AstExprBinary::Add) {
 						Terms.push_back(E);
 						return;
@@ -467,13 +465,17 @@ namespace lms {
 					Flatten(B->left);
 					Flatten(B->right);
 				};
+				
 				Flatten(Sum);
+				
 				if (Terms.size() != 3)
 					return;
 				if (squaredParts(I, Terms))
 					return;
+				
 				std::string Axes, A, B;
 				AstExpr *First = nullptr, *Second = nullptr;
+				
 				for (AstExpr *Term : Terms) {
 					auto *Product = Term->as<AstExprBinary>();
 					auto *L = Product && Product->op == AstExprBinary::Mul ? withoutParentheses(Product->left)->as<AstExprIndexName>() : nullptr;
@@ -491,48 +493,58 @@ namespace lms {
 					}
 					Axes += L->index.value;
 				}
+				
 				std::sort(Axes.begin(), Axes.end());
-				if (Axes != "XYZ" && Axes != "xyz")
-					return;
+				
+				if (Axes != "XYZ" && Axes != "xyz") return;
+				
 				std::string One = S.text(withoutParentheses(First)), Two = S.text(withoutParentheses(Second));
-				expressionMove("dot", I, "vector.dot(" + One + ", " + Two + ")", kPrimary, Level::Aggressive,
-					{"`" + One + "`" + (One == Two ? " is a Vector3" : " and `" + Two + "` are Vector3"), "32-bit rounding is enough"});
+				expressionMove("dot", I, "vector.dot(" + One + ", " + Two + ")", kPrimary, Level::Aggressive, {"`" + One + "`" + (One == Two ? " is a Vector3" : " and `" + Two + "` are Vector3"), "32-bit rounding is enough"});
 			}
 
-			/// dx * dx + dy * dy + dz * dz, where dx is a.X - b.X and so on.
 			bool squaredParts(int I, const std::vector<AstExpr *> &Terms) {
 				std::string Axes, A, B, Difference;
 				for (AstExpr *Term : Terms) {
 					auto *Product = Term->as<AstExprBinary>();
+					
 					AstExpr *Factor = Product ? withoutParentheses(Product->left) : nullptr;
-					bool IsSquare = Product && ((Product->op == AstExprBinary::Mul && S.canonical(Product->right) == S.canonical(Factor)) ||
-						(Product->op == AstExprBinary::Pow && numberValue(Product->right) && *numberValue(Product->right) == 2));
+					
+					bool IsSquare = Product && ((Product->op == AstExprBinary::Mul && S.canonical(Product->right) == S.canonical(Factor)) || (Product->op == AstExprBinary::Pow && numberValue(Product->right) && *numberValue(Product->right) == 2));
+						
 					auto *Part = IsSquare ? Factor->as<AstExprLocal>() : nullptr;
-					if (!Part)
-						return false;
+					
+					if (!Part) return false;
+					
 					const Binding &Kept = S.binding(Part->local);
+					
 					auto *Minus = Kept.initial && Kept.writes.empty() ? withoutParentheses(Kept.initial)->as<AstExprBinary>() : nullptr;
 					auto *L = Minus && Minus->op == AstExprBinary::Sub ? withoutParentheses(Minus->left)->as<AstExprIndexName>() : nullptr;
 					auto *R = L ? withoutParentheses(Minus->right)->as<AstExprIndexName>() : nullptr;
+					
 					if (!R || L->index != R->index || !isPath(L->expr) || !isPath(R->expr))
 						return false;
 					std::string Left = S.canonical(L->expr), Right = S.canonical(R->expr);
+					
 					if (!A.empty() && (Left != A || Right != B))
 						return false;
+					
 					int Statement = S.statementOf(I);
 					if (Statement < 0 || S.functionOf(Kept.declaration) != S.functionOf(I) || Kept.declaration >= Statement)
 						return false;
+					
 					for (AstExpr *Source : {L->expr, R->expr})
-						if (S.stability(Source, effectsOf({S.last(Kept.declaration), Statement})) != Stability::Sure)
-							return false;
+						if (S.stability(Source, effectsOf({S.last(Kept.declaration), Statement})) != Stability::Sure) return false;
+						
 					A = Left;
 					B = Right;
 					Difference = S.text(L->expr) + " - " + S.text(R->expr);
 					Axes += L->index.value;
 				}
 				std::sort(Axes.begin(), Axes.end());
+				
 				if (Axes != "XYZ" && Axes != "xyz")
 					return false;
+				
 				std::string Name = fresh("offset"), Declaration = "local " + Name + " = " + Difference, Dot = "vector.dot(" + Name + ", " + Name + ")";
 				Move M = start("dot", I, Level::Aggressive);
 				M.edits.push_back(before(S.statementOf(I), Declaration));
@@ -544,7 +556,6 @@ namespace lms {
 				return true;
 			}
 
-			/// The vector whose length \p E is.
 			AstExpr *lengthOf(AstExpr *E) const {
 				E = withoutParentheses(E);
 				if (auto *N = E->as<AstExprIndexName>(); N && N->op == '.' && N->index == "Magnitude")
@@ -553,42 +564,51 @@ namespace lms {
 				return C && C->args.size == 1 && S.calledBuiltin(C) == "vector.magnitude" ? withoutParentheses(C->args.data[0]) : nullptr;
 			}
 
-			/// (a - b).Magnitude < r, without the square root.
 			void squaredDistance(int I, AstExprBinary *B) {
 				bool IsLeft = lengthOf(B->left) != nullptr;
 				AstExpr *Vector = IsLeft ? lengthOf(B->left) : lengthOf(B->right), *Radius = IsLeft ? B->right : B->left;
+				
 				if (!Vector || S.canonical(Vector).empty() || S.canonical(Radius).empty() || (!isPath(Radius) && !S.isConstant(Radius)))
 					return;
+				
 				Move M = start("squared-distance", I, Level::Aggressive);
 				std::string Name = S.text(Vector);
+				
 				if (!isName(Vector)) {
 					int Statement = S.statementOf(I);
 					auto *Test = S.as<AstStatIf>(Statement);
+					
 					if (!Test || !S.contains(S.indexOf(Test->condition), I))
 						return;
+					
 					Name = fresh("offset");
 					M.edits.push_back(before(Statement, "local " + Name + " = " + S.text(Vector)));
+					
 					if (isConditional(I, Statement))
 						M.assumptions.push_back("`" + S.text(Vector) + "` can be worked out before the tests in front of it");
 				}
+				
 				std::string Squared = "vector.dot(" + Name + ", " + Name + ")", Text = operand(Radius, 7) + " * " + operand(Radius, 8);
 				std::string After = (IsLeft ? Squared : Text) + " " + toString(B->op) + " " + (IsLeft ? Text : Squared);
 				M.after = M.edits.empty() ? After : "local " + Name + " = " + S.text(Vector) + "; " + After;
 				M.edits.push_back(replace(I, After, 3));
 				M.before = S.text(B);
+				
 				if (const double *K = numberValue(Radius); !K || *K < 0)
 					M.assumptions.push_back("`" + S.text(withoutParentheses(Radius)) + "` is not negative");
+				
 				M.assumptions.push_back("a distance that equals the limit to the last digit may fall on the other side");
 				propose(std::move(M));
 			}
 
 			bool isTest(AstExpr *E) const {
 				E = withoutParentheses(E);
-				if (auto *U = E->as<AstExprUnary>())
-					return U->op == AstExprUnary::Op::Not;
+				
+				if (auto *U = E->as<AstExprUnary>()) return U->op == AstExprUnary::Op::Not;
+				
 				auto *B = E->as<AstExprBinary>();
-				if (!B)
-					return false;
+				
+				if (!B) return false;
 				if (B->op == AstExprBinary::And || B->op == AstExprBinary::Or)
 					return isTest(B->left) && isTest(B->right);
 				return B->op >= AstExprBinary::CompareNe && B->op <= AstExprBinary::CompareGe;
@@ -606,7 +626,6 @@ namespace lms {
 			// Values read again and again
 			//===------------------------------------------------------------------===//
 
-			/// A variable, or fields and elements of one.
 			bool isPath(AstExpr *E) const {
 				E = withoutParentheses(E);
 				if (auto *N = E->as<AstExprIndexName>())
@@ -616,7 +635,6 @@ namespace lms {
 				return E->is<AstExprLocal>() || E->is<AstExprGlobal>();
 			}
 
-			/// Costs something each time and gives the same value while nothing it reads changes.
 			bool isWorthKeeping(int I) const {
 				AstExpr *E = S.node(I)->asExpr();
 				if (!E || S.isTarget(I) || E->is<AstExprGroup>() || E->is<AstExprLocal>() || E->is<AstExprGlobal>() || E->is<AstExprTypeAssertion>())
@@ -627,7 +645,6 @@ namespace lms {
 					return false;
 				if (S.isConstant(E) || !S.globalPath(E).empty() || S.canonical(E).empty())
 					return false;
-				// Enum.Material.Grass is read once, when the script loads.
 				AstExpr *Base = E;
 				while (auto *N = Base->as<AstExprIndexName>())
 					Base = N->expr;
@@ -635,7 +652,6 @@ namespace lms {
 				return !G || !isLibrary(G->name.value);
 			}
 
-			/// Fails on nil or on the wrong type, so that working it out earlier may fail where the source did not.
 			bool mayFail(AstExpr *E) const {
 				int Root = S.indexOf(E);
 				for (int I = Root; I < S.last(Root); ++I) {
@@ -649,7 +665,6 @@ namespace lms {
 				return false;
 			}
 
-			/// Whether something inside \p Statement decides if node \p I is evaluated.
 			bool isConditional(int I, int Statement) const {
 				while (I != Statement) {
 					int Up = S.parent(I);
@@ -715,7 +730,6 @@ namespace lms {
 
 			bool isLoop(int I) const { return S.as<AstStatFor>(I) || S.as<AstStatForIn>(I) || S.as<AstStatWhile>(I) || S.as<AstStatRepeat>(I); }
 
-			/// Nodes [first, last) that a loop runs on every turn.
 			std::pair<int, int> repeated(int Loop) const {
 				if (auto *L = S.as<AstStatFor>(Loop))
 					return {S.indexOf(L->body), S.last(Loop)};
@@ -726,10 +740,9 @@ namespace lms {
 
 			Effects effectsOf(std::pair<int, int> Range) const {
 				Effects All;
-				// Subtrees that start inside the range and end in it cover it without overlap.
+				
 				for (int I = Range.first; I < Range.second; I = S.last(I) <= Range.second ? S.last(I) : I + 1) {
-					if (S.last(I) > Range.second)
-						continue;
+					if (S.last(I) > Range.second) continue;
 					const Effects &E = S.effects(I);
 					All.locals.insert(E.locals.begin(), E.locals.end());
 					All.fields.insert(E.fields.begin(), E.fields.end());
@@ -750,10 +763,8 @@ namespace lms {
 				return false;
 			}
 
-			/// An expression that gives the same value on every turn of the loop moves in front of it.
 			void hoistFrom(int Loop) {
-				if (S.statementOf(Loop) != Loop)
-					return;
+				if (S.statementOf(Loop) != Loop) return;
 				std::pair<int, int> Range = repeated(Loop);
 				Effects During = effectsOf(Range);
 				std::map<std::string, std::vector<int>> Found;
@@ -773,7 +784,6 @@ namespace lms {
 					if (Found[Key].empty())
 						Order.push_back(Key);
 					Found[Key].push_back(I);
-					// What is inside goes with it.
 					I = S.last(I) - 1;
 				}
 				for (const std::string &Key : Order) {
@@ -789,7 +799,6 @@ namespace lms {
 				}
 			}
 
-			/// A function that uses nothing of the loop it is made in can be made once, in front of it.
 			void closure(int I, std::pair<int, int> Range, int Loop) {
 				auto *F = S.as<AstExprFunction>(I);
 				for (int N = I; N < S.last(I); ++N)
@@ -799,9 +808,7 @@ namespace lms {
 							return;
 					}
 				std::string Text = S.text(F), Inner = separator(S.statementOf(I)), Outer = separator(Loop), Out;
-				if (Inner[0] != '\n' || Outer[0] != '\n' || S.node(S.parent(I))->is<AstStatFunction>())
-					return;
-				// The body moves out as far as its first line does.
+				if (Inner[0] != '\n' || Outer[0] != '\n' || S.node(S.parent(I))->is<AstStatFunction>()) return;
 				for (size_t At = 0; At < Text.size();) {
 					if (Text.compare(At, Inner.size(), Inner) == 0) {
 						Out += Outer;
@@ -816,7 +823,6 @@ namespace lms {
 				const AstLocal *Known = Function ? Function->name : Named && Named->vars.size == 1 && Named->values.size == 1 ? Named->vars.data[0] : nullptr;
 				std::string Name = Known ? Known->name.value : fresh("callback");
 				if (Known) {
-					// The whole statement moves, when no other variable has its name.
 					for (const auto &[L, B] : S.bindings())
 						if (L != Known && L->name == Known->name)
 							return;
@@ -834,7 +840,6 @@ namespace lms {
 				propose(std::move(M));
 			}
 
-			/// A local nothing reads is work for nothing.
 			void unusedLocal(int Statement, AstStatLocal *L) {
 				if (L->values.size != L->vars.size || S.statementOf(Statement) != Statement || L->isExported)
 					return;
@@ -855,7 +860,6 @@ namespace lms {
 				propose(std::move(M));
 			}
 
-			/// Puts \p E in a local before \p Statement and the local's name in \p Places.
 			void keep(const char *Rule, AstExpr *E, const std::vector<int> &Places, int Statement, std::vector<std::string> Assumptions) {
 				std::string Name = nameFor(E), Declaration = "local " + Name + " = " + S.text(E);
 				Move M = start(Rule, Places.front());
@@ -870,7 +874,6 @@ namespace lms {
 				propose(std::move(M));
 			}
 
-			/// The same value worked out twice in a block is kept in a local.
 			void repeatedReads() {
 				std::map<std::pair<int, std::string>, std::vector<int>> Groups;
 				for (int I = 0; I < S.size(); ++I)
@@ -878,9 +881,7 @@ namespace lms {
 						Groups[{S.functionOf(I), S.canonical(S.node(I)->asExpr())}].push_back(I);
 				std::vector<const std::vector<int> *> Ordered;
 				for (const auto &[Key, Places] : Groups)
-					if (Places.size() > 1)
-						Ordered.push_back(&Places);
-				// The key has addresses in it, which change from run to run.
+					if (Places.size() > 1) Ordered.push_back(&Places);
 				std::sort(Ordered.begin(), Ordered.end(), [](auto *A, auto *B) { return A->front() < B->front(); });
 				for (const std::vector<int> *Places : Ordered) {
 					std::set<int> Blocks;
@@ -894,13 +895,15 @@ namespace lms {
 
 			void repeatedIn(int Block, const std::vector<int> &All) {
 				std::vector<int> Places;
+				
 				for (int At : All)
 					if (S.contains(Block, At))
 						Places.push_back(At);
-				if (Places.size() < 2)
-					return;
+				if (Places.size() < 2) return;
+				
 				AstExpr *E = S.node(Places.front())->asExpr();
 				std::vector<int> Segment;
+				
 				int First = -1;
 				bool IsAssumed = false;
 				auto Finish = [&] {
@@ -913,13 +916,14 @@ namespace lms {
 				for (AstStat *Stat : S.as<AstStatBlock>(Block)->body) {
 					int Statement = S.indexOf(Stat);
 					std::vector<int> Here;
+					
 					for (int At : Places)
 						if (S.contains(Statement, At))
 							Here.push_back(At);
-					if (Here.empty() && First < 0)
-						continue;
+					if (Here.empty() && First < 0) continue;
+					
 					Stability Keeps = S.stability(E, S.effects(Statement));
-					// An assignment reads before it writes, so what it reads still belongs to the segment it ends.
+					
 					bool ReadsFirst = Stat->is<AstStatAssign>() || Stat->is<AstStatCompoundAssign>();
 					if (Keeps != Stability::Killed || ReadsFirst) {
 						if (First < 0 && !Here.empty())
@@ -933,7 +937,6 @@ namespace lms {
 				Finish();
 			}
 
-			/// Whether every place is inside the same larger expression that repeats with it.
 			bool isPartOfRepeated(const std::vector<int> &Places) const {
 				std::string Around;
 				for (int At : Places) {
@@ -941,34 +944,31 @@ namespace lms {
 					while (S.as<AstExprGroup>(Up))
 						Up = S.parent(Up);
 					std::string Text = isWorthKeeping(Up) ? S.canonical(S.node(Up)->asExpr()) : "";
-					if (Text.empty() || (!Around.empty() && Around != Text))
-						return false;
+					if (Text.empty() || (!Around.empty() && Around != Text)) return false;
 					Around = Text;
 				}
-				// Both inside one expression, as a.x in a.x * a.x: nothing larger repeats.
 				int Up = S.parent(Places[0]);
 				return !S.contains(Up, Places[1]);
 			}
 
 			void keepRepeated(int Block, int Statement, const std::vector<int> &Places, bool IsAssumed) {
-				// When one nested block has them all, that block is the place for the local.
 				for (int I = Statement; I < S.last(Statement); ++I)
 					if (S.as<AstStatBlock>(I) && std::all_of(Places.begin(), Places.end(), [&](int At) { return S.contains(I, At); }))
 						return;
-				if (isPartOfRepeated(Places))
-					return;
+				if (isPartOfRepeated(Places)) return;
+				
 				AstExpr *E = S.node(Places.front())->asExpr();
 				std::vector<std::string> Assumptions;
 				std::string Text = S.text(E);
-				if (IsAssumed)
-					Assumptions.push_back("nothing in " + where(Places.front(), Places.back()) + " changes `" + Text + "`");
-				// A local that already holds it needs no second one.
+				
+				if (IsAssumed) Assumptions.push_back("nothing in " + where(Places.front(), Places.back()) + " changes `" + Text + "`");
+				
 				auto *Local = S.as<AstStatLocal>(Statement);
+				
 				if (Local && Local->vars.size == 1 && Local->values.size == 1 && withoutParentheses(Local->values.data[0]) == E && S.binding(Local->vars.data[0]).writes.empty()) {
 					const AstLocal *Known = Local->vars.data[0];
 					for (const auto &[L, B] : S.bindings())
-						if (L != Known && L->name == Known->name && B.declaration > Statement && S.contains(Block, B.declaration))
-							return;
+						if (L != Known && L->name == Known->name && B.declaration > Statement && S.contains(Block, B.declaration)) return;
 					Move M = start("repeated-read", Places[1]);
 					for (size_t P = 1; P < Places.size(); ++P) {
 						addLines(M, Places[P]);
@@ -993,13 +993,11 @@ namespace lms {
 				return false;
 			}
 
-			/// A constant object that a function makes on every call is made once, at the top.
 			void constantsOutOfFunctions() {
 				std::map<std::string, std::vector<int>> Found;
 				for (int I = 0; I < S.size(); ++I) {
 					AstExpr *E = S.node(I)->asExpr();
-					if (!E || S.functionOf(I) < 0 || usesAnyLocal(E))
-						continue;
+					if (!E || S.functionOf(I) < 0 || usesAnyLocal(E)) continue;
 					auto *C = E->as<AstExprCall>();
 					std::string Path = C ? S.calledBuiltin(C) : "";
 					bool IsObject = !Path.empty() && std::isupper(static_cast<unsigned char>(Path[0])) && Path[0] != 'V' && !S.canonical(C).empty();
@@ -1024,14 +1022,17 @@ namespace lms {
 				const double *From = numberValue(L->from), *Step = L->step ? numberValue(L->step) : nullptr;
 				return From && *From == 1 && (!L->step || (Step && *Step == 1));
 			}
-
-			/// for i = 1, #t do ... t[i] ... end
+			
+			// for i = 1, #t do ... t[i] ... end
 			void iterateValues(int Loop, AstStatFor *L) {
 				auto *Length = withoutParentheses(L->to)->as<AstExprUnary>();
+				
 				if (!countsFromOne(L) || !Length || Length->op != AstExprUnary::Op::Len || !isPath(Length->expr) || !S.binding(L->var).writes.empty())
 					return;
+				
 				std::string Table = S.canonical(Length->expr), Text = S.text(Length->expr);
 				int Body = S.indexOf(L->body);
+				
 				auto IsElement = [&](int I) {
 					auto *E = S.as<AstExprIndexExpr>(I);
 					auto *Index = E ? withoutParentheses(E->index)->as<AstExprLocal>() : nullptr;
@@ -1040,10 +1041,11 @@ namespace lms {
 				Effects During = S.effects(Body);
 				During.tables.erase(Table);
 				Stability Keeps = S.stability(Length->expr, During);
+				
 				if (Keeps == Stability::Killed)
 					return;
+				
 				std::vector<int> Reads;
-				// The first node after the statement that writes t[i].
 				int Written = S.size();
 				for (int I = Body; I < S.last(Body); ++I) {
 					if (IsElement(I)) {
@@ -1059,32 +1061,39 @@ namespace lms {
 						return;
 					}
 				}
-				if (Reads.empty() || Reads.back() >= Written)
-					return;
+				
+				if (Reads.empty() || Reads.back() >= Written) return;
+				
 				Move M = start("iterate-values", Loop);
 				M.lines = {lineOf(Loop)};
+				
 				std::string Value = fresh(singular(Length->expr)), Annotation;
 				size_t Kept = 0;
-				// local point = points[i] names the value already.
+				
 				auto *Named = L->body->body.size ? L->body->body.data[0]->as<AstStatLocal>() : nullptr;
 				if (Named && Named->vars.size == 1 && Named->values.size == 1 && withoutParentheses(Named->values.data[0]) == S.node(Reads[0])) {
 					Value = Named->vars.data[0]->name.value;
+					
 					if (AstType *T = Named->vars.data[0]->annotation)
 						Annotation = ": " + S.text(T);
 					size_t End = L->body->body.size > 1 ? S.begin(L->body->body.data[1]) : S.end(Named);
-					// A comment between the two stays.
+					
 					if (S.source().substr(S.end(Named), End - S.end(Named)).find_first_not_of(" \t\r\n;") != std::string::npos)
 						End = S.end(Named);
+					
 					M.edits.push_back({S.begin(Named), End, ""});
 					Kept = 1;
 					addLines(M, Reads[0]);
 				}
+				
 				for (size_t R = Kept; R < Reads.size(); ++R) {
 					addLines(M, Reads[R]);
 					M.edits.push_back(replace(Reads[R], Value, kPrimary));
 				}
+				
 				bool UsesIndex = S.binding(L->var).reads.size() > Reads.size();
 				std::string Header = "for " + (UsesIndex ? std::string(L->var->name.value) : "_") + ", " + Value + Annotation + " in " + Text + " ";
+				
 				size_t Do = S.offset(L->doLocation.begin);
 				M.edits.push_back({S.begin(L), Do, Header});
 				M.before = S.source().substr(S.begin(L), Do - S.begin(L)) + "do ... " + S.text(S.node(Reads[0]));
@@ -1092,6 +1101,7 @@ namespace lms {
 				M.assumptions.push_back("`" + Text + "` is an array without holes or other keys");
 				if (Keeps == Stability::Assumed)
 					M.assumptions.push_back("nothing in the loop replaces `" + Text + "` or changes its length");
+				
 				propose(std::move(M));
 			}
 
@@ -1118,7 +1128,6 @@ namespace lms {
 			struct Append {
 				int statement;
 				AstExpr *value;
-				/// The node that names the table.
 				int table;
 			};
 
@@ -1144,7 +1153,6 @@ namespace lms {
 				return std::nullopt;
 			}
 
-			/// The statement in the block of \p Declaration around node \p Use, or -1.
 			int besides(int Declaration, int Use) const {
 				int At = S.statementOf(Use);
 				while (At > 0 && S.blockOf(At) != S.blockOf(Declaration))
@@ -1161,14 +1169,18 @@ namespace lms {
 				auto *Literal = Initial->as<AstExprTable>();
 				auto *Made = Initial->as<AstExprCall>();
 				bool IsEmpty = Literal && Literal->items.size == 0, IsSized = Made && S.calledBuiltin(Made) == "table.create" && Made->args.size == 1;
+				
 				if ((!IsEmpty && !IsSized) || !Uses.writes.empty() || Uses.reads.empty())
 					return;
-				// The first statement after it that uses it has to be the loop that fills it.
+				
 				int Loop = besides(Declaration, Uses.reads.front());
 				if (Loop < 0 || !isLoop(Loop))
 					return;
+				
 				std::vector<Append> Appends;
+				
 				bool OnlyAppends = true, OnlyElements = true;
+				
 				for (int Use : Uses.reads) {
 					if (S.functionOf(Use) != S.functionOf(Declaration))
 						return;
@@ -1179,6 +1191,7 @@ namespace lms {
 						Appends.push_back(*A);
 						continue;
 					}
+					
 					bool IsLength = A && S.as<AstExprUnary>(S.parent(Use)) && A->table < Use && Use < S.indexOf(A->value);
 					auto *Element = S.as<AstExprIndexExpr>(S.parent(Use));
 					bool IsElement = Element && S.node(Use) == Element->expr;
@@ -1193,20 +1206,20 @@ namespace lms {
 
 			bool runsEveryTurn(int Statement, int Loop) const {
 				std::pair<int, int> Range = repeated(Loop);
-				if (S.blockOf(Statement) != Range.first)
-					return false;
+				if (S.blockOf(Statement) != Range.first) return false;
 				for (int I = Range.first; I < Range.second; ++I)
-					if (S.as<AstStatBreak>(I) || S.as<AstStatContinue>(I) || S.as<AstStatReturn>(I))
-						return false;
+					if (S.as<AstStatBreak>(I) || S.as<AstStatContinue>(I) || S.as<AstStatReturn>(I)) return false;
 				return true;
 			}
 
 			void countAppends(const AstLocal *T, int Loop, const std::vector<Append> &Appends) {
 				std::string Table = T->name.value, Count = fresh(Table + "Count");
 				std::vector<std::string> Assumptions;
+				
 				for (const Append &A : Appends)
 					if (!S.isNeverNil(A.value))
 						Assumptions.push_back("`" + S.text(A.value) + "` is never nil");
+					
 				AstNode *Only = S.node(Appends[0].statement);
 				Move M = start("append-count", Appends[0].statement);
 				M.before = S.text(Only);
@@ -1220,9 +1233,8 @@ namespace lms {
 				}
 				propose(std::move(M));
 
-				// A loop that appends once on every turn counts already.
-				if (Appends.size() != 1 || !runsEveryTurn(Appends[0].statement, Loop))
-					return;
+				if (Appends.size() != 1 || !runsEveryTurn(Appends[0].statement, Loop)) return;
+				
 				std::string Index;
 				Move Direct = start("append-index", Appends[0].statement);
 				if (auto *L = S.as<AstStatFor>(Loop); L && countsFromOne(L) && S.binding(L->var).writes.empty()) {
@@ -1240,12 +1252,10 @@ namespace lms {
 					if (!C)
 						Assumptions.push_back("`" + S.text(L->values.data[0]) + "` is an array without holes or other keys");
 				}
-				if (Index.empty())
-					return;
-				// An inner variable of the same name would be taken instead.
+				if (Index.empty()) return;
+				
 				for (const auto &[L, B] : S.bindings())
-					if (Index == L->name.value && B.declaration > Loop && S.contains(Loop, B.declaration))
-						return;
+					if (Index == L->name.value && B.declaration > Loop && S.contains(Loop, B.declaration)) return;
 				Direct.before = S.text(Only);
 				Direct.after = Table + "[" + Index + "] = " + S.text(Appends[0].value);
 				Direct.assumptions = Assumptions;
@@ -1253,7 +1263,6 @@ namespace lms {
 				propose(std::move(Direct));
 			}
 
-			/// {} that a loop fills gets its size from the start.
 			void presize(const AstLocal *T, int Declaration, AstExpr *Empty, int Loop, const std::vector<Append> &Appends) {
 				Move M = start("presize", Declaration);
 				bool Fills = false;
@@ -1290,8 +1299,9 @@ namespace lms {
 					Count = "#" + S.text(From);
 					M.assumptions.push_back("`" + S.text(From) + "` is an array");
 				}
-				if (!From || S.canonical(From).empty() || usesLocalsOf(From, {Declaration, Loop}, Declaration) || S.stability(From, effectsOf({S.last(Declaration), Loop})) == Stability::Killed)
-					return;
+				
+				if (!From || S.canonical(From).empty() || usesLocalsOf(From, {Declaration, Loop}, Declaration) || S.stability(From, effectsOf({S.last(Declaration), Loop})) == Stability::Killed) return;
+				
 				std::string Name = "local " + std::string(T->name.value) + " = ";
 				M.edits.push_back({S.begin(Empty), S.end(Empty), "table.create(" + Count + ")"});
 				M.before = Name + "{}";
@@ -1299,44 +1309,50 @@ namespace lms {
 				propose(std::move(M));
 			}
 
-			/// s = s .. piece in a loop copies s every time.
 			void stringBuiltInLoop(int Declaration, AstStatLocal *D) {
-				if (D->vars.size != 1 || D->values.size != 1 || !D->values.data[0]->is<AstExprConstantString>())
-					return;
+				if (D->vars.size != 1 || D->values.size != 1 || !D->values.data[0]->is<AstExprConstantString>()) return;
+				
 				const AstLocal *T = D->vars.data[0];
 				const Binding &Uses = S.binding(T);
-				if (Uses.writes.empty())
-					return;
+				
+				if (Uses.writes.empty()) return;
+				
 				int Loop = besides(Declaration, Uses.writes.front());
-				if (Loop < 0 || !isLoop(Loop))
-					return;
+				if (Loop < 0 || !isLoop(Loop)) return;
+				
 				std::vector<std::pair<int, AstExpr *>> Pieces;
 				size_t Expected = 0, ReadsInLoop = 0;
+				
 				for (int Use : Uses.writes) {
 					int Statement = S.statementOf(Use);
+					
 					if (S.functionOf(Use) != S.functionOf(Declaration) || !S.contains(Loop, Use))
 						return;
 					if (auto *C = S.as<AstStatCompoundAssign>(Statement)) {
-						if (C->op != AstExprBinary::Concat)
-							return;
+						if (C->op != AstExprBinary::Concat) return;
 						Pieces.push_back({Statement, C->value});
 						continue;
 					}
+					
 					auto *A = S.as<AstStatAssign>(Statement);
 					auto *Joined = A && A->vars.size == 1 && A->values.size == 1 ? withoutParentheses(A->values.data[0])->as<AstExprBinary>() : nullptr;
-					if (!Joined || Joined->op != AstExprBinary::Concat || !isLocal(Joined->left, T))
-						return;
+					
+					if (!Joined || Joined->op != AstExprBinary::Concat || !isLocal(Joined->left, T)) return;
+					
 					Pieces.push_back({Statement, Joined->right});
 					Expected += 1;
 				}
+				
 				for (int Use : Uses.reads)
 					ReadsInLoop += S.contains(Loop, Use);
-				if (ReadsInLoop != Expected)
-					return;
+				if (ReadsInLoop != Expected) return;
+				
 				std::string Name = T->name.value, Parts = fresh(Name + "Parts"), Count = fresh(Name + "Count");
+				
 				Move M = start("join-parts", Pieces.front().first);
 				M.edits.push_back(before(Loop, "local " + Parts + ", " + Count + " = {}, 0"));
 				M.before = S.text(S.node(Pieces.front().first));
+				
 				for (const auto &[Statement, Piece] : Pieces) {
 					addLines(M, Statement);
 					std::string Step = Count + " += 1", Store = Parts + "[" + Count + "] = " + S.text(Piece);
@@ -1345,6 +1361,7 @@ namespace lms {
 					if (!S.isString(Piece) && !S.isNumber(Piece) && !withoutParentheses(Piece)->is<AstExprBinary>())
 						M.assumptions.push_back("`" + S.text(Piece) + "` is a string or a number");
 				}
+				
 				M.edits.push_back(after(Loop, Name + " ..= table.concat(" + Parts + ")"));
 				propose(std::move(M));
 			}
@@ -1360,22 +1377,23 @@ namespace lms {
 						Uses[G->name.value].push_back(I);
 				for (const auto &[Name, Places] : Uses) {
 					int First = Places.front(), Statement = S.parent(First);
-					if (!S.isTarget(First) || isLibrary(Name) || S.statementOf(Statement) != Statement || S.blockOf(Statement) != 0)
-						continue;
-					// The workload cannot see the locals of a module.
-					if (IsModuleWithWorkload && Outside.count(Name))
-						continue;
+					
+					if (!S.isTarget(First) || isLibrary(Name) || S.statementOf(Statement) != Statement || S.blockOf(Statement) != 0) continue;
+					if (IsModuleWithWorkload && Outside.count(Name)) continue;
+					
 					size_t At = S.begin(S.node(Statement));
 					bool IsFunction = S.as<AstStatFunction>(Statement) != nullptr;
 					auto *A = S.as<AstStatAssign>(Statement);
+					
 					if (IsFunction)
 						At = S.source().find("function", At);
-					else if (!A || A->vars.size != 1 || Places.size() == 1 || S.contains(Statement, Places[1]))
-						continue;
+					else if (!A || A->vars.size != 1 || Places.size() == 1 || S.contains(Statement, Places[1])) continue;
+					
 					Move M = start("local-name", First);
 					M.edits.push_back({At, At, "local "});
-					for (int Place : Places)
-						addLines(M, Place);
+					
+					for (int Place : Places) addLines(M, Place);
+					
 					M.before = (IsFunction ? "function " : "") + Name + " as a global";
 					M.after = (IsFunction ? "local function " : "local ") + Name;
 					propose(std::move(M));
@@ -1385,35 +1403,34 @@ namespace lms {
 	} // namespace
 
 	const char *levelName(Level L) { return L == Level::Safe ? "safe" : L == Level::Balanced ? "balanced" : "aggressive"; }
-
+	
 	Level levelNamed(const std::string &Name) {
 		for (Level L : {Level::Safe, Level::Balanced, Level::Aggressive})
-			if (Name == levelName(L))
-				return L;
+			if (Name == levelName(L)) return L;
 		throw std::runtime_error("no level '" + Name + "': use safe, balanced or aggressive");
 	}
-
+	
 	std::vector<Move> findMoves(const std::string &Source, Level Most, std::string_view Around) { return Rewriter(Source, Most, Around).moves(); }
 
 	std::string applyMove(const std::string &Source, const Move &M) {
 		std::vector<Edit> Edits = M.edits;
 		std::stable_sort(Edits.begin(), Edits.end(), [](const Edit &A, const Edit &B) { return A.begin < B.begin; });
 		std::string Out;
+		
 		size_t At = 0;
+		
 		for (const Edit &E : Edits) {
-			// Two edits of one move over the same text: the move makes no sense as a whole.
-			if (E.begin < At)
-				return Source;
+			if (E.begin < At) return Source;
 			Out.append(Source, At, E.begin - At).append(E.text);
 			At = E.end;
 		}
+		
 		return Out.append(Source, At, std::string::npos);
 	}
 
 	std::string syntaxError(const std::string &Source) {
 		Syntax S(Source);
-		if (!S.failed())
-			return {};
+		if (!S.failed()) return {};
 		const ParseError &First = S.errors().front();
 		return "line " + std::to_string(First.getLocation().begin.line + 1) + ": " + First.getMessage();
 	}
@@ -1428,11 +1445,12 @@ namespace lms {
 	std::string joinWorkload(std::string Source, const std::string &Run, int &RunOffset) {
 		if (Source.empty() || Source.back() != '\n')
 			Source += '\n';
+		
 		RunOffset = int(std::count(Source.begin(), Source.end(), '\n'));
-		if (Run.empty())
-			return Source;
-		if (!endsInReturn(Source))
-			return Source + Run;
+		
+		if (Run.empty()) return Source;
+		if (!endsInReturn(Source)) return Source + Run;
+		
 		RunOffset += 1;
 		return "local module = (function() " + Source + "end)()\n" + Run;
 	}
@@ -1444,15 +1462,16 @@ namespace lms {
 	std::vector<Hint> findHints(const std::string &Source) {
 		Syntax S(Source);
 		std::vector<Hint> Out;
-		if (S.failed())
-			return Out;
+		
+		if (S.failed()) return Out;
+		
 		auto IsLoop = [&](int I) { return S.as<AstStatFor>(I) || S.as<AstStatForIn>(I) || S.as<AstStatWhile>(I) || S.as<AstStatRepeat>(I); };
 		auto IsInLoop = [&](int I) {
 			for (int P = S.parent(I); P >= 0 && !S.as<AstExprFunction>(P); P = S.parent(P))
-				if (IsLoop(P))
-					return true;
+				if (IsLoop(P)) return true;
 			return false;
 		};
+		
 		auto Add = [&](int I, const char *Solution, const char *Advice) {
 			int First = int(S.node(I)->location.begin.line) + 1;
 			for (const Hint &H : Out)
@@ -1460,7 +1479,7 @@ namespace lms {
 					return;
 			Out.push_back({First, int(S.node(I)->location.end.line) + 1, Solution, Advice});
 		};
-		// What a loop walks: "points" for `for i = 1, #points` and for `in points`.
+
 		auto Walked = [&](int I) -> std::string {
 			AstExpr *E = nullptr;
 			if (auto *L = S.as<AstStatFor>(I))
@@ -1473,6 +1492,7 @@ namespace lms {
 				E = U->expr;
 			return E ? S.canonical(E) : std::string();
 		};
+		
 		for (int I = 0; I < S.size(); ++I) {
 			if (IsLoop(I)) {
 				std::string Text = S.text(S.node(I)), Table = Walked(I);
@@ -1498,9 +1518,9 @@ namespace lms {
 					Add(I, "", "a new table on every call: when the caller takes it apart at once, return the values themselves (return a, b)");
 			}
 			auto *C = S.as<AstExprCall>(I);
-			if (!C)
-				continue;
-			// Only a local function is inlined.
+			
+			if (!C) continue;
+
 			if (auto *Called = C->func->as<AstExprIndexName>(); Called && S.calledBuiltin(C).empty())
 				for (int D = 0; D < S.size(); ++D)
 					if (auto *F = S.as<AstStatFunction>(D); F && F->name->is<AstExprIndexName>() && F->name->as<AstExprIndexName>()->index == Called->index) {

@@ -1,5 +1,5 @@
-//===--- Anchors.cpp - Rescaling the model from a few real benchmarks -*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Anchors.h"
@@ -11,6 +11,10 @@
 #include "Remote.h"
 #include "Runtime.h"
 #include "Score.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <algorithm>
 #include <array>
@@ -65,26 +69,19 @@ namespace lms {
 		constexpr const char *kGroupNames[kGroupCount] = {"vm", "index", "calls", "alloc", "strings"};
 		using PerGroup = std::array<double, kGroupCount>;
 
-		/// The group a category's charges belong to; -1 for the Roblox API, which follows the common factor.
 		int groupOf(Category C) {
 			switch (C) {
-			case Category::Index:
-				return Index;
-			case Category::Calls:
-				return Calls;
-			case Category::Alloc:
-				return Alloc;
-			case Category::Strings:
-				return Strings;
-			case Category::RobloxApi:
-				return -1;
-			default:
-				return Vm;
+			case Category::Index: return Index;
+			case Category::Calls: return Calls;
+			case Category::Alloc: return Alloc;
+			case Category::Strings: return Strings;
+			case Category::RobloxApi: return -1;
+			default: return Vm;
 			}
 		}
 
 		//===----------------------------------------------------------------------===//
-		// The kit
+		// Kit
 		//===----------------------------------------------------------------------===//
 
 		struct Anchor {
@@ -147,7 +144,6 @@ namespace lms {
 			PerGroup shares{};
 		};
 
-		/// What the model predicts for one outer iteration of an anchor: the difference of two traced runs, so the setup cancels out, as it does in the timings.
 		Prediction predict(const Model &M, const Anchor &A) {
 			constexpr int K1 = 10, K2 = 40;
 			auto At = [&](int K) {
@@ -171,7 +167,6 @@ namespace lms {
 			return P;
 		}
 
-		/// Native ns per outer iteration: the best of \p Trials runs at two sizes, differenced like the Studio script.
 		double timeNative(const Kit &K, const Anchor &A, int Trials) {
 			Runtime R(RuntimeOptions{}, embeddedMock());
 			R.load(A.source, A.name);
@@ -188,7 +183,6 @@ namespace lms {
 			double common = 1.0;
 			PerGroup factors{};
 			double lambda = 0.0;
-			/// Median error of each anchor predicted from the others.
 			double looError = 0.0;
 			std::vector<double> fitted;
 		};
@@ -199,7 +193,6 @@ namespace lms {
 			return N == 0 ? 0.0 : N % 2 ? V[N / 2] : 0.5 * (V[N / 2 - 1] + V[N / 2]);
 		}
 
-		/// Solves (WᵀW + Lambda·n·I) f = Wᵀr + Lambda·n·Common, skipping anchor \p Skip.
 		PerGroup ridge(const std::vector<PerGroup> &W, const std::vector<double> &R, double Common, double Lambda,
 			size_t Skip) {
 			double A[kGroupCount][kGroupCount + 1] = {};
@@ -243,7 +236,6 @@ namespace lms {
 			return Sum;
 		}
 
-		/// Ratios R (measured / reference) explained by group shares W. The strength of the pull toward the common factor is the one that best predicts each anchor from the others.
 		Fit fit(const std::vector<PerGroup> &W, const std::vector<double> &R) {
 			Fit F;
 			std::vector<double> Logs;
@@ -318,7 +310,7 @@ namespace lms {
 		}
 
 		//===----------------------------------------------------------------------===//
-		// The local profile
+		// Local Profile
 		//===----------------------------------------------------------------------===//
 
 		fs::path profilePath() { return executablePath().parent_path() / "profile.json"; }
@@ -334,9 +326,7 @@ namespace lms {
 		#if defined(_WIN32)
 			char Buf[256];
 			DWORD Size = sizeof(Buf);
-			if (RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
-					"ProcessorNameString", RRF_RT_REG_SZ, nullptr, Buf, &Size) == ERROR_SUCCESS)
-				return Buf;
+			if (RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString", RRF_RT_REG_SZ, nullptr, Buf, &Size) == ERROR_SUCCESS) return Buf;
 		#elif defined(__APPLE__)
 			char Buf[256];
 			size_t Size = sizeof(Buf);
@@ -404,7 +394,6 @@ namespace lms {
 			return Out;
 		}
 
-		/// Native times: the median of kPasses passes over every anchor, since allocation-heavy anchors vary with when the collector runs.
 		std::vector<double> timeAll(const Kit &K, int Trials, bool Progress) {
 			constexpr int kPasses = 3;
 			std::vector<std::vector<double>> Runs(K.anchors.size());
@@ -532,7 +521,6 @@ print("A:" .. version() .. ":" .. table.concat(out, ";"))
 			std::vector<PerGroup> W;
 			std::vector<double> Reference, Ratios;
 			for (size_t I = 0; I < P.size(); ++I) {
-				// Against the Studio times the anchors shipped with, so the factors hold only what changed since the calibration. Against the model's predictions they would also absorb its errors, which are large for some anchors (string building).
 				double Before = K.anchors[I].studioNs > 0 ? K.anchors[I].studioNs : P[I].ns;
 				W.push_back(P[I].shares);
 				Reference.push_back(Before);

@@ -196,6 +196,7 @@ namespace lms {
 			M.rule = kOwnRule;
 			M.before = Find;
 			M.after = Option;
+			M.assumptions = {"only this workload was checked: the two must agree on every value the real callers pass"};
 			for (size_t At = Source.find(Find); At != std::string::npos; At = Source.find(Find, At + Find.size())) {
 				M.edits.push_back({At, At + Find.size(), Option});
 				int First = 1 + int(std::count(Source.begin(), Source.begin() + long(At), '\n'));

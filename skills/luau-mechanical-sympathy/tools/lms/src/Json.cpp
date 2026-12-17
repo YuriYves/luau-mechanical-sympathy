@@ -1,13 +1,21 @@
-//===--- Json.cpp - Minimal JSON value, parser and writer -------*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Json.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
+
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
 
 namespace lms::json {
 	//===----------------------------------------------------------------------===//
@@ -20,14 +28,14 @@ namespace lms::json {
 		V.number = N;
 		return V;
 	}
-
+	
 	Value Value::makeString(std::string S) {
 		Value V;
 		V.kind = Kind::String;
 		V.string = std::move(S);
 		return V;
 	}
-
+	
 	Value Value::makeBool(bool B) {
 		Value V;
 		V.kind = Kind::Bool;
@@ -49,8 +57,7 @@ namespace lms::json {
 
 	const Value *Value::find(std::string_view Key) const {
 		for (const auto &[K, V] : object)
-			if (K == Key)
-				return &V;
+			if (K == Key) return &V;
 		return nullptr;
 	}
 
@@ -78,27 +85,21 @@ namespace lms::json {
 	class Parser {
 	public:
 		explicit Parser(std::string_view Text) : Text(Text) {}
-
+		
 		Value parseDocument() {
 			Value V = parseValue();
 			skipSpace();
-			if (Pos != Text.size())
-				fail("trailing characters");
+			if (Pos != Text.size()) fail("trailing characters");
 			return V;
 		}
 
 	private:
 		std::string_view Text;
 		size_t Pos = 0;
-
-		[[noreturn]] void fail(const char *What) const {
-			throw std::runtime_error(std::string("json: ") + What + " at offset " + std::to_string(Pos));
-		}
-
-		void skipSpace() {
-			while (Pos < Text.size() && (Text[Pos] == ' ' || Text[Pos] == '\n' || Text[Pos] == '\r' || Text[Pos] == '\t'))
-				++Pos;
-		}
+		
+		[[noreturn]] void fail(const char *What) const { throw std::runtime_error(std::string("json: ") + What + " at offset " + std::to_string(Pos)); }
+		
+		void skipSpace() { while (Pos < Text.size() && (Text[Pos] == ' ' || Text[Pos] == '\n' || Text[Pos] == '\r' || Text[Pos] == '\t')) ++Pos; }
 
 		bool consume(char C) {
 			skipSpace();
@@ -108,15 +109,11 @@ namespace lms::json {
 			}
 			return false;
 		}
-
-		void expect(char C) {
-			if (!consume(C))
-				fail("unexpected character");
-		}
+		
+		void expect(char C) { if (!consume(C)) fail("unexpected character"); }
 
 		bool consumeWord(std::string_view W) {
-			if (Text.substr(Pos, W.size()) != W)
-				return false;
+			if (Text.substr(Pos, W.size()) != W) return false;
 			Pos += W.size();
 			return true;
 		}
@@ -140,11 +137,10 @@ namespace lms::json {
 				case 'b': Out += '\b'; break;
 				case 'f': Out += '\f'; break;
 				case 'u': {
-					if (Pos + 4 > Text.size())
-						fail("bad unicode escape");
+					if (Pos + 4 > Text.size()) fail("bad unicode escape");
 					unsigned Code = std::strtoul(std::string(Text.substr(Pos, 4)).c_str(), nullptr, 16);
 					Pos += 4;
-					// A character past U+FFFF takes two escapes.
+					
 					if (Code >= 0xD800 && Code < 0xDC00 && Pos + 6 <= Text.size() && Text.substr(Pos, 2) == "\\u") {
 						unsigned Low = std::strtoul(std::string(Text.substr(Pos + 2, 4)).c_str(), nullptr, 16);
 						Pos += 6;
@@ -173,7 +169,7 @@ namespace lms::json {
 			expect('"');
 			return Out;
 		}
-
+		
 		Value parseValue() {
 			skipSpace();
 			if (Pos >= Text.size())
@@ -204,19 +200,16 @@ namespace lms::json {
 				expect(']');
 				return V;
 			}
-			if (C == '"')
-				return Value::makeString(parseString());
-			if (consumeWord("true"))
-				return Value::makeBool(true);
-			if (consumeWord("false"))
-				return Value::makeBool(false);
-			if (consumeWord("null"))
-				return Value();
+			if (C == '"') return Value::makeString(parseString());
+			if (consumeWord("true")) return Value::makeBool(true);
+			if (consumeWord("false")) return Value::makeBool(false);
+			if (consumeWord("null")) return Value();
+			
 			const char *Begin = Text.data() + Pos;
 			char *End = nullptr;
 			double N = std::strtod(Begin, &End);
-			if (End == Begin)
-				fail("bad value");
+			
+			if (End == Begin) fail("bad value");
 			Pos += size_t(End - Begin);
 			return Value::makeNumber(N);
 		}
@@ -255,8 +248,7 @@ namespace lms::json {
 		char Buf[32];
 		if (N == std::floor(N) && std::fabs(N) < 1e15)
 			std::snprintf(Buf, sizeof(Buf), "%.0f", N);
-		else
-			std::snprintf(Buf, sizeof(Buf), "%.6g", N);
+		else std::snprintf(Buf, sizeof(Buf), "%.6g", N);
 		Out += Buf;
 	}
 
@@ -287,8 +279,7 @@ namespace lms::json {
 		case Value::Kind::Object:
 			Out += '{';
 			for (size_t I = 0; I < V.object.size(); ++I) {
-				if (I)
-					Out += ',';
+				if (I) Out += ',';
 				newline(Depth + 1);
 				writeString(Out, V.object[I].first);
 				Out += Indent < 0 ? ":" : ": ";

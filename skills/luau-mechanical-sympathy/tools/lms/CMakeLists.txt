@@ -3,7 +3,7 @@
 #===-----------------------------------------------------------------------===#
 
 cmake_minimum_required(VERSION 3.16)
-project(lms VERSION 1.8.0 LANGUAGES CXX)
+project(lms VERSION 1.8.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -42,15 +42,16 @@ set(LMS_MODEL "${CMAKE_CURRENT_SOURCE_DIR}/data/model.json")
 set(LMS_FLAGS "${CMAKE_CURRENT_SOURCE_DIR}/data/flags.json")
 set(LMS_ANCHORS "${CMAKE_CURRENT_SOURCE_DIR}/data/anchors.json")
 set(LMS_MOCK "${CMAKE_CURRENT_SOURCE_DIR}/mock/roblox_mock.luau")
+set(LMS_API "${CMAKE_CURRENT_SOURCE_DIR}/data/api.json")
 set(LMS_EMBEDDED "${CMAKE_CURRENT_BINARY_DIR}/Embedded.cpp")
 set(LMS_BYTECODE_H "${LMS_LUAU_SOURCE}/Common/include/Luau/Bytecode.h")
 set(LMS_BUILTINS "${CMAKE_CURRENT_BINARY_DIR}/BuiltinNames.cpp")
 
 add_custom_command(
 	OUTPUT "${LMS_EMBEDDED}"
-	COMMAND "${CMAKE_COMMAND}" -DMODEL=${LMS_MODEL} -DFLAGS=${LMS_FLAGS} -DANCHORS=${LMS_ANCHORS} -DMOCK=${LMS_MOCK} -DOUTPUT=${LMS_EMBEDDED}
+	COMMAND "${CMAKE_COMMAND}" -DMODEL=${LMS_MODEL} -DFLAGS=${LMS_FLAGS} -DANCHORS=${LMS_ANCHORS} -DMOCK=${LMS_MOCK} -DAPI=${LMS_API} -DOUTPUT=${LMS_EMBEDDED}
 					-P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
-	DEPENDS "${LMS_MODEL}" "${LMS_FLAGS}" "${LMS_ANCHORS}" "${LMS_MOCK}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
+	DEPENDS "${LMS_MODEL}" "${LMS_FLAGS}" "${LMS_ANCHORS}" "${LMS_MOCK}" "${LMS_API}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake"
 	VERBATIM)
 
 # Builtin function names, read from the Luau checkout so they follow its version.
@@ -74,14 +75,19 @@ add_executable(lms
 	src/Mcp.cpp
 	src/McpTools.cpp
 	src/Model.cpp
+	src/Project.cpp
 	src/Provenance.cpp
 	src/Remote.cpp
 	src/Report.cpp
 	src/Rewrite.cpp
+	src/RobloxApi.cpp
 	src/Runtime.cpp
 	src/Score.cpp
 	src/Simulator.cpp
 	src/Solutions.cpp
+	src/Static.cpp
+	src/StaticCommand.cpp
+	src/StaticRules.cpp
 	src/Stockfish.cpp
 	src/StockfishCommand.cpp
 	src/Syntax.cpp

@@ -1,55 +1,51 @@
-//===--- Simulator.cpp - Dispatch/latency simulator for VM code -*- C++ -*-===//
-// Part of luau-mechanical-sympathy (lms).
+//===----------------------------------------------------------------------===//
+// Headers
 //===----------------------------------------------------------------------===//
 
 #include "Simulator.h"
+
+//===----------------------------------------------------------------------===//
+// Libraries
+//===----------------------------------------------------------------------===//
 
 #include <algorithm>
 #include <map>
 #include <tuple>
 
+//===----------------------------------------------------------------------===//
+// Namespaces
+//===----------------------------------------------------------------------===//
+
 namespace lms {
 	namespace {
 		constexpr int kRegisterCount = 256;
-
 		bool isArith(LuauOpcode Op) {
 			switch (Op) {
-			case LOP_ADD: case LOP_SUB: case LOP_MUL: case LOP_DIV: case LOP_MOD: case LOP_POW: case LOP_IDIV:
-				return true;
-			default:
-				return false;
+			case LOP_ADD: case LOP_SUB: case LOP_MUL: case LOP_DIV: case LOP_MOD: case LOP_POW: case LOP_IDIV: return true;
+			default: return false;
 			}
 		}
-
 		bool isArithK(LuauOpcode Op) {
 			switch (Op) {
-			case LOP_ADDK: case LOP_SUBK: case LOP_MULK: case LOP_DIVK: case LOP_MODK: case LOP_POWK: case LOP_IDIVK:
-				return true;
-			default:
-				return false;
+			case LOP_ADDK: case LOP_SUBK: case LOP_MULK: case LOP_DIVK: case LOP_MODK: case LOP_POWK: case LOP_IDIVK: return true;
+			default: return false;
 			}
 		}
 
 		bool usesDivider(LuauOpcode Op) {
 			switch (Op) {
-			case LOP_DIV: case LOP_DIVK: case LOP_MOD: case LOP_MODK: case LOP_IDIV: case LOP_IDIVK: case LOP_DIVRK:
-				return true;
-			default:
-				return false;
+			case LOP_DIV: case LOP_DIVK: case LOP_MOD: case LOP_MODK: case LOP_IDIV: case LOP_IDIVK: case LOP_DIVRK: return true;
+			default: return false;
 			}
 		}
 
-		/// Writes a TValue as payload + tag (two stores): a whole read right after cannot be store-forwarded.
 		bool writesSplit(LuauOpcode Op) {
-			if (isArith(Op) || isArithK(Op) || isBuiltinFastCall(Op))
-				return true;
+			if (isArith(Op) || isArithK(Op) || isBuiltinFastCall(Op)) return true;
 			switch (Op) {
 			case LOP_SUBRK: case LOP_DIVRK: case LOP_LOADN: case LOP_LOADB: case LOP_LOADNIL: case LOP_MINUS:
 			case LOP_NOT: case LOP_LENGTH: case LOP_NEWTABLE: case LOP_DUPTABLE: case LOP_NEWCLOSURE:
-			case LOP_DUPCLOSURE: case LOP_CONCAT:
-				return true;
-			default:
-				return false;
+			case LOP_DUPCLOSURE: case LOP_CONCAT: return true;
+			default: return false;
 			}
 		}
 
@@ -57,20 +53,16 @@ namespace lms {
 			switch (Op) {
 			case LOP_LOADN: case LOP_LOADK: case LOP_LOADB: case LOP_LOADNIL: case LOP_LOADKX: case LOP_GETIMPORT:
 			case LOP_GETUPVAL: case LOP_GETGLOBAL: case LOP_NEWTABLE: case LOP_DUPTABLE: case LOP_NEWCLOSURE:
-			case LOP_DUPCLOSURE:
-				return true;
-			default:
-				return false;
+			case LOP_DUPCLOSURE: return true;
+			default: return false;
 			}
 		}
 
-		/// Table slots get ids above the register file, one per (table register, key).
 		class SlotIds {
 		public:
 			int get(int TableReg, int Kind, int Key) {
 				auto [It, Inserted] = Ids.try_emplace(std::make_tuple(TableReg, Kind, Key), Next);
-				if (Inserted)
-					++Next;
+				if (Inserted) ++Next;
 				return It->second;
 			}
 
@@ -177,7 +169,6 @@ namespace lms {
 			Step S;
 			S.instr = &I;
 			S.base = opName(I.op);
-			// Builtins are priced by name, so a Luau release that renumbers them keeps their costs.
 			const char *Builtin = builtinName(I.a);
 			S.key = S.base + "#" + (Builtin ? std::string(Builtin) : std::to_string(I.a));
 			switch (I.op) {
@@ -242,10 +233,8 @@ namespace lms {
 		size_t idSpace(const std::vector<Step> &Steps) {
 			int Max = kRegisterCount;
 			for (const Step &S : Steps) {
-				for (int R : S.sources)
-					Max = std::max(Max, R + 1);
-				for (int R : S.destinations)
-					Max = std::max(Max, R + 1);
+				for (int R : S.sources) Max = std::max(Max, R + 1);
+				for (int R : S.destinations) Max = std::max(Max, R + 1);
 			}
 			return size_t(Max);
 		}
@@ -277,15 +266,13 @@ namespace lms {
 	}
 
 	double simulateSteady(const std::vector<Step> &Steps, const Model &M) {
-		if (Steps.empty())
-			return 0.0;
+		if (Steps.empty()) return 0.0;
 		constexpr int kReps = 24;
 		SimState State(idSpace(Steps));
 		std::vector<double> Marks;
 		size_t N = Steps.size();
 		for (int Rep = 0; Rep < kReps; ++Rep) {
-			for (const Step &S : Steps)
-				State.execute(S, M);
+			for (const Step &S : Steps) State.execute(S, M);
 			double Last = *std::max_element(State.finish.end() - long(N), State.finish.end());
 			Marks.push_back(std::max(State.issue + State.previousIssue, Last));
 		}
@@ -294,11 +281,9 @@ namespace lms {
 	}
 
 	double simulateOnce(const std::vector<Step> &Steps, const Model &M) {
-		if (Steps.empty())
-			return 0.0;
+		if (Steps.empty()) return 0.0;
 		SimState State(idSpace(Steps));
-		for (const Step &S : Steps)
-			State.execute(S, M);
+		for (const Step &S : Steps) State.execute(S, M);
 		double Last = *std::max_element(State.finish.begin(), State.finish.end());
 		return std::max(State.issue + State.previousIssue, Last);
 	}
