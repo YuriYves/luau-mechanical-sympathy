@@ -4,7 +4,7 @@
 # LUAU_SRC: a luau-lang/luau checkout. Cloned into .luau at LUAU_TAG when missing, and moved to LUAU_TAG when it is a checkout of another version.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-LUAU_TAG="0.750"
+LUAU_TAG="0.751"
 LUAU_SRC="${LUAU_SRC:-$HERE/.luau}"
 if [ ! -d "$LUAU_SRC" ]; then
 	git clone --depth 1 --branch "$LUAU_TAG" https://github.com/luau-lang/luau.git "$LUAU_SRC"
