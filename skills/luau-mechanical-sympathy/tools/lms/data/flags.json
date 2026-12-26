@@ -1,14 +1,18 @@
 {
  "meta": {
-  "luau_tag": "0.750",
-  "studio_version": "0.750.0.7502041",
+  "luau_tag": "0.751",
+  "studio_version": "0.751.0.7511605",
   "studio_read": "2026-12-15",
-  "endpoint_read": "2026-12-15"
+  "endpoint_read": "2026-12-26"
  },
  "flags": {
   "DebugLuauReportReturnTypeVariadicWithTypeSuffix": {
    "value": true,
    "source": "studio"
+  },
+  "DebugLuauTryCatchSyntax": {
+   "value": false,
+   "source": "default"
   },
   "DebugLuauUserDefinedClasses": {
    "value": false,
@@ -41,6 +45,10 @@
   "LuauCompileConstantRecordFix": {
    "value": true,
    "source": "studio"
+  },
+  "LuauCompileNoOverflows": {
+   "value": false,
+   "source": "default"
   },
   "LuauCompileRequireNoInline": {
    "value": true,
@@ -82,6 +90,10 @@
    "value": false,
    "source": "studio"
   },
+  "LuauFastTableClear": {
+   "value": false,
+   "source": "default"
+  },
   "LuauGcHeapShrinkFix": {
    "value": true,
    "source": "studio"
@@ -90,13 +102,13 @@
    "value": false,
    "source": "studio"
   },
-  "LuauIsYieldableSimplify": {
-   "value": true,
-   "source": "studio"
-  },
   "LuauNoInline": {
    "value": true,
    "source": "studio"
+  },
+  "LuauNoOverflows": {
+   "value": false,
+   "source": "default"
   },
   "LuauOptimizeExportTable": {
    "value": true,
@@ -106,9 +118,9 @@
    "value": true,
    "source": "studio"
   },
-  "LuauOptimizeStringSplit": {
-   "value": true,
-   "source": "studio"
+  "LuauProtectedErrorBeforeHandler": {
+   "value": false,
+   "source": "default"
   },
   "LuauRuntimeFeedback2": {
    "value": true,
@@ -125,6 +137,10 @@
   "LuauSolverV2": {
    "value": false,
    "source": "studio"
+  },
+  "LuauToobigErrorDetails": {
+   "value": false,
+   "source": "default"
   },
   "LuauTypeGroupInTypeArgumentsLocation": {
    "value": false,
