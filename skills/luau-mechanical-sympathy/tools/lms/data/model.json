@@ -10,7 +10,7 @@
   "studio_version": "0.750",
   "calibrated": "2026-12-14",
   "machine": "Intel Pentium G3250 3.2 GHz, Windows 10",
-  "status": "calibrated"
+  "status": "provisional"
  },
  "window": 6,
  "store_forward_ns": 3.0749999999999997,
